@@ -6,6 +6,8 @@ for you — no manual file editing required. Safe to re-run at any time.
 from __future__ import annotations
 
 import getpass
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -28,20 +30,98 @@ def _masked_input_supported() -> bool:
         return False
 
 
-def read_secret(prompt: str) -> str:
+CTRL_V = "\x16"
+
+
+def _read_windows_clipboard() -> str:
+    """Clipboard text through the Win32 API (no extra package needed)."""
+    import ctypes
+    from ctypes import wintypes
+
+    cf_unicodetext = 13
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    user32.OpenClipboard.argtypes = [wintypes.HWND]
+    user32.OpenClipboard.restype = wintypes.BOOL
+    user32.GetClipboardData.argtypes = [wintypes.UINT]
+    user32.GetClipboardData.restype = wintypes.HANDLE
+    user32.CloseClipboard.restype = wintypes.BOOL
+    kernel32.GlobalLock.argtypes = [wintypes.HGLOBAL]
+    kernel32.GlobalLock.restype = wintypes.LPVOID
+    kernel32.GlobalUnlock.argtypes = [wintypes.HGLOBAL]
+    if not user32.OpenClipboard(None):
+        return ""
+    try:
+        handle = user32.GetClipboardData(cf_unicodetext)
+        if not handle:
+            return ""
+        pointer = kernel32.GlobalLock(handle)
+        if not pointer:
+            return ""
+        try:
+            return ctypes.wstring_at(pointer)
+        finally:
+            kernel32.GlobalUnlock(handle)
+    finally:
+        user32.CloseClipboard()
+
+
+def read_clipboard() -> str:
+    """Best-effort clipboard text, '' if it can't be read."""
+    if sys.platform == "win32":
+        try:
+            text = _read_windows_clipboard()
+            if text:
+                return text
+        except Exception:
+            pass
+        commands = [["powershell", "-NoProfile", "-Command", "Get-Clipboard -Raw"]]
+    elif sys.platform == "darwin":
+        commands = [["pbpaste"]]
+    else:
+        commands = [["wl-paste", "-n"], ["xclip", "-o", "-selection", "clipboard"], ["xsel", "-ob"]]
+    for command in commands:
+        if not shutil.which(command[0]):
+            continue
+        try:
+            result = subprocess.run(command, capture_output=True, text=True, timeout=5)
+        except Exception:
+            continue
+        if result.returncode == 0 and result.stdout:
+            return result.stdout
+    return ""
+
+
+def _preview(value: str) -> str:
+    """Start and end of a key so the user can compare it with the exchange's
+    page, without printing the whole key."""
+    if len(value) < 12:
+        return ""
+    return f" : {value[:4]}...{value[-4:]}"
+
+
+def read_secret(prompt: str, show_preview: bool = False) -> str:
     """Read an API key/secret and make sure it is usable.
 
-    A key holding an invisible control character (Ctrl+V in Git Bash inserts
-    one instead of pasting) is refused on the spot and asked again, instead of
-    being saved and failing later with a cryptic error. Since the input is
-    hidden, the number of characters received is shown so a paste that did
-    not work is visible right away.
+    Ctrl+V does not paste in the Git Bash window: it types the invisible
+    character \\x16. When that character shows up, the key is read straight
+    from the clipboard instead, so Ctrl+V works anyway. Any other invisible
+    character makes the input refused and asked again. Since the input is
+    hidden, the number of characters received is shown (plus the start and
+    end of the API key) so the user can check the paste worked.
     """
     while True:
-        value = clean_credential(_read_secret_once(prompt))
+        raw = _read_secret_once(prompt)
+        if CTRL_V in raw:
+            clipboard = clean_credential(read_clipboard())
+            if clipboard and not has_control_characters(clipboard):
+                raw = raw.replace(CTRL_V, clipboard)
+                print("    (Ctrl+V detecte : cle lue directement dans le presse-papiers)")
+        value = clean_credential(raw)
         if not has_control_characters(value):
             if value:
-                print(f"    -> recu ({len(value)} caracteres)")
+                extra = _preview(value) if show_preview else ""
+                print(f"    -> recu ({len(value)} caracteres){extra}")
             return value
         print("    !! Caractere invisible detecte : cette saisie n'est pas valide.")
         print(f"    {PASTE_HINT}")
@@ -331,24 +411,58 @@ def collect_api_keys(exchanges: list[str]) -> dict[str, tuple[str, str, str]]:
         print("c'est normal, c'est pour proteger ta cle. Colle ta cle, puis Entree.")
     else:
         print("Astuce : ta saisie sera VISIBLE a l'ecran ici — c'est normal.")
-    print("Pour coller : clic droit (puis Paste/Coller) ou Maj+Inser.")
-    print("PAS Ctrl+V : dans cette fenetre il ne colle pas.")
+    print("Pour coller : clic droit (puis Paste/Coller), Maj+Inser, ou Ctrl+V.")
+    print("Chaque cle est ensuite TESTEE en direct aupres de l'exchange.")
     print("Laisse vide et appuie sur Entree pour passer un exchange.")
     print()
     keys = {}
     for exchange_id in exchanges:
         label = dict((eid, name) for eid, name in SUPPORTED_EXCHANGES)[exchange_id]
-        print(f"-- {label} --")
-        api_key = read_secret(f"  Cle API {label} (laisser vide pour passer) : ")
-        api_secret = ""
-        passphrase = ""
-        if api_key:
-            api_secret = read_secret(f"  Secret API {label} : ")
-            if exchange_id in PASSPHRASE_EXCHANGES:
-                # KuCoin/OKX/Bitget ask for a passphrase when you create the key.
-                passphrase = read_secret(f"  Passphrase API {label} : ")
+        while True:
+            print(f"-- {label} --")
+            api_key = read_secret(f"  Cle API {label} (laisser vide pour passer) : ", show_preview=True)
+            api_secret = ""
+            passphrase = ""
+            if api_key:
+                api_secret = read_secret(f"  Secret API {label} : ")
+                if exchange_id in PASSPHRASE_EXCHANGES:
+                    # KuCoin/OKX/Bitget ask for a passphrase when you create the key.
+                    passphrase = read_secret(f"  Passphrase API {label} : ")
+            if not api_key or verify_keys_now(exchange_id, label, api_key, api_secret, passphrase):
+                break
+            again = ask(f"  Re-saisir les cles {label} ? (o = oui / n = garder quand meme)", "o")
+            if again.strip().lower() not in ("o", "oui", "y", "yes"):
+                break
         keys[exchange_id] = (api_key, api_secret, passphrase)
     return keys
+
+
+def verify_keys_now(exchange_id: str, label: str, api_key: str, api_secret: str, passphrase: str) -> bool:
+    """Test the keys for real (balance read). Returns False only when the
+    exchange refused them; a network hiccup does not block the setup."""
+    print(f"  Test des cles {label} aupres de l'exchange...")
+    try:
+        import asyncio
+        import logging
+
+        from bot.key_check import check_keys
+
+        # The bot's own warnings would clutter the wizard; the verdict is printed below.
+        logging.getLogger("arbitrage").setLevel(logging.CRITICAL)
+        result = asyncio.run(check_keys(exchange_id, api_key, api_secret, passphrase, timeout=30))
+    except Exception as error:  # noqa: BLE001 — never block the setup on the test itself
+        print(f"  (test impossible ici : {error} — on continue)")
+        return True
+    if result.ok:
+        print(f"  OK : cles {label} acceptees ({result.message}).")
+        return True
+    if result.keys_refused:
+        print(f"  ECHEC : {label} refuse ces cles.")
+        print(f"  Raison : {result.message}")
+        return False
+    print(f"  (test impossible pour l'instant : {result.message})")
+    print("  Les cles sont gardees, le bot les reverifiera au demarrage.")
+    return True
 
 
 def _env_value(value: str) -> str:

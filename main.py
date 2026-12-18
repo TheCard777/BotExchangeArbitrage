@@ -11,6 +11,7 @@ import aiohttp
 from bot import __version__
 from bot.config import load_config
 from bot.diagnostics import AUTH, GEOBLOCK, classify_error, describe_error
+from bot.key_check import check_client_keys
 from bot.dns_fallback import install as install_dns_fallback
 from bot.exchange_client import ExchangeClient
 from bot.executor import TradeAborted, TradeExecutor
@@ -185,6 +186,39 @@ async def connect_with_retries(
     )
 
 
+class KeysRefused(ValueError):
+    """API keys refused by the exchange: only the user can fix them."""
+
+
+async def verify_api_keys(scanner: ArbitrageScanner, timeout_seconds: float = 45) -> None:
+    """Real mode: read each balance right after connecting, so a refused key
+    shows up at startup with its reason, not at the first opportunity."""
+    results = await asyncio.gather(
+        *(check_client_keys(client, timeout_seconds) for client in scanner.clients.values())
+    )
+    refused = []
+    for result in results:
+        if result.ok:
+            logger.info("Cles API %s OK — %s", result.exchange_id, result.message)
+        elif result.keys_refused:
+            logger.error("Cles API %s REFUSEES — %s", result.exchange_id, result.message)
+            refused.append(result.exchange_id)
+            await scanner.clients[result.exchange_id].close()
+            del scanner.clients[result.exchange_id]
+        else:
+            logger.warning(
+                "Verification des cles %s impossible pour l'instant — %s (le bot continue)",
+                result.exchange_id,
+                result.message,
+            )
+    if refused and len(scanner.clients) < 2:
+        raise KeysRefused(
+            f"Cles API refusees par {', '.join(refused)} : le bot ne peut pas trader avec. "
+            "La raison est ecrite juste au-dessus. Relance ./install.sh pour les re-saisir : "
+            "l'assistant les teste en direct et te dit tout de suite si elles marchent."
+        )
+
+
 def _dns_self_test(host: str = "api.binance.com") -> str:
     """Resolve a known host via the OS resolver and return a short verdict, so
     the log shows whether DNS works at runtime (and which resolver is active)."""
@@ -251,6 +285,9 @@ async def run() -> None:
             "Aucune connexion internet detectee sur cette machine. Verifie ton Wi-Fi/4G "
             "(et coupe ton VPN si tu en as un), puis relance ./start.sh."
         ) from None
+
+    if not config.dry_run:
+        await verify_api_keys(scanner, timeout_seconds=config.request_timeout_seconds + 20)
 
     # Top-movers mode: the full configured list is the "universe"; the bot
     # automatically focuses on the most volatile pairs from it, and re-picks

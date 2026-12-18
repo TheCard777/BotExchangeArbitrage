@@ -240,6 +240,7 @@ def test_read_secret_refuses_ctrl_v_character_and_asks_again(monkeypatch, capsys
     # In Git Bash, Ctrl+V does not paste: it types the invisible \x16.
     answers = iter(["\x16", "realkey"])
     monkeypatch.setattr(setup_wizard, "_read_secret_once", lambda prompt: next(answers))
+    monkeypatch.setattr(setup_wizard, "read_clipboard", lambda: "")  # clipboard unreadable
     assert setup_wizard.read_secret("Cle : ") == "realkey"
     out = capsys.readouterr().out
     assert "Caractere invisible" in out
@@ -286,3 +287,82 @@ def test_wizard_keeps_a_healthy_env_by_default(tmp_path, monkeypatch):
     monkeypatch.setattr(setup_wizard, "ask", lambda prompt, default=None: defaults.append(default) or "n")
     setup_wizard.main()
     assert defaults == ["n"]
+
+
+def test_ctrl_v_reads_the_key_from_the_clipboard(monkeypatch, capsys):
+    # Git Bash turns Ctrl+V into \x16: the wizard pastes the clipboard itself.
+    monkeypatch.setattr(setup_wizard, "_read_secret_once", lambda prompt: "\x16")
+    monkeypatch.setattr(setup_wizard, "read_clipboard", lambda: "6501abcdef0123456789abcd\r\n")
+    assert setup_wizard.read_secret("Cle : ") == "6501abcdef0123456789abcd"
+    assert "presse-papiers" in capsys.readouterr().out
+
+
+def test_clipboard_with_garbage_is_not_used(monkeypatch):
+    answers = iter(["\x16", "typedkey"])
+    monkeypatch.setattr(setup_wizard, "_read_secret_once", lambda prompt: next(answers))
+    monkeypatch.setattr(setup_wizard, "read_clipboard", lambda: "line1\nline2")
+    assert setup_wizard.read_secret("Cle : ") == "typedkey"
+
+
+def test_api_key_preview_shows_start_and_end_only(monkeypatch, capsys):
+    monkeypatch.setattr(setup_wizard, "_read_secret_once", lambda prompt: "6501abcdef0123456789wxyz")
+    setup_wizard.read_secret("Cle : ", show_preview=True)
+    out = capsys.readouterr().out
+    assert "recu (24 caracteres) : 6501...wxyz" in out
+    assert "abcdef0123456789" not in out
+
+
+def test_refused_keys_are_asked_again(monkeypatch):
+    typed = iter(["badkey", "badsecret", "badpass", "goodkey", "goodsecret", "goodpass"])
+    monkeypatch.setattr(setup_wizard, "_read_secret_once", lambda prompt: next(typed))
+    verdicts = iter([False, True])
+    tested = []
+
+    def fake_verify(eid, label, key, secret, passphrase):
+        tested.append(key)
+        return next(verdicts)
+
+    monkeypatch.setattr(setup_wizard, "verify_keys_now", fake_verify)
+    monkeypatch.setattr(setup_wizard, "ask", lambda prompt, default=None: "o")
+    keys = setup_wizard.collect_api_keys(["kucoin"])
+    assert tested == ["badkey", "goodkey"]
+    assert keys["kucoin"] == ("goodkey", "goodsecret", "goodpass")
+
+
+def test_refused_keys_can_be_kept_on_purpose(monkeypatch):
+    typed = iter(["k", "s"])
+    monkeypatch.setattr(setup_wizard, "_read_secret_once", lambda prompt: next(typed))
+    monkeypatch.setattr(setup_wizard, "verify_keys_now", lambda *a: False)
+    monkeypatch.setattr(setup_wizard, "ask", lambda prompt, default=None: "n")
+    assert setup_wizard.collect_api_keys(["kraken"])["kraken"] == ("k", "s", "")
+
+
+def test_skipped_exchange_is_not_tested(monkeypatch):
+    monkeypatch.setattr(setup_wizard, "_read_secret_once", lambda prompt: "")
+    monkeypatch.setattr(
+        setup_wizard, "verify_keys_now", lambda *a: (_ for _ in ()).throw(AssertionError("tested"))
+    )
+    assert setup_wizard.collect_api_keys(["kraken"])["kraken"] == ("", "", "")
+
+
+def test_network_hiccup_during_test_does_not_block_setup(monkeypatch):
+    import bot.key_check as key_check
+    from bot.diagnostics import NETWORK
+
+    async def fake_check(*a, **k):
+        return key_check.KeyCheck("kraken", False, NETWORK, "reseau lent")
+
+    monkeypatch.setattr(key_check, "check_keys", fake_check)
+    assert setup_wizard.verify_keys_now("kraken", "Kraken", "k", "s", "") is True
+
+
+def test_refused_verdict_from_exchange(monkeypatch, capsys):
+    import bot.key_check as key_check
+    from bot.diagnostics import AUTH
+
+    async def fake_check(*a, **k):
+        return key_check.KeyCheck("kucoin", False, AUTH, "passphrase invalide")
+
+    monkeypatch.setattr(key_check, "check_keys", fake_check)
+    assert setup_wizard.verify_keys_now("kucoin", "KuCoin", "k", "s", "p") is False
+    assert "passphrase invalide" in capsys.readouterr().out

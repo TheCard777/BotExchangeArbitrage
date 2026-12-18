@@ -165,10 +165,13 @@ La règle de sécurité est toujours la même : **trading oui, retrait jamais**.
 2. Choisis l'option **"Oui, je veux configurer mes cles pour trader"**.
 3. Colle, pour chaque exchange, la clé, le secret (et la passphrase pour
    KuCoin/OKX/Bitget). La saisie est **masquée** à l'écran, c'est normal :
-   le bot affiche ensuite le nombre de caractères reçus pour que tu vérifies.
-   **Pour coller : clic droit (puis Paste/Coller) ou Maj+Inser.** Pas Ctrl+V :
-   dans la fenêtre Git Bash, Ctrl+V ne colle pas, il ajoute un caractère
-   invisible qui rend la clé inutilisable.
+   le bot affiche ensuite le nombre de caractères reçus et le début/la fin de
+   ta clé pour que tu vérifies.
+   **Pour coller : clic droit (puis Paste/Coller) ou Maj+Inser** (le plus sûr).
+   Ctrl+V marche aussi : dans la fenêtre Git Bash il ne colle pas vraiment, alors
+   le bot lit lui-même ta clé dans le presse-papiers.
+   Chaque clé est **testée en direct** auprès de l'exchange : tu sais tout de
+   suite si elle marche, et sinon pourquoi (clé, passphrase, droits, IP...).
 4. Indique ton **montant maximum par trade** (commence petit : 20-50 USDT).
 5. Tape **`ACTIVER`** à la dernière question pour lancer le mode réel
    (ou Entrée pour rester en démonstration).
