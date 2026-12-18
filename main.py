@@ -225,6 +225,21 @@ async def run() -> None:
         # large market download on a slow link isn't cut off prematurely.
         await connect_with_retries(scanner, timeout_seconds=config.request_timeout_seconds + 20)
     except RuntimeError:
+        connected = list(scanner.clients)
+        blocked = [eid for eid in config.exchanges if eid not in scanner.clients]
+        if connected:
+            # At least one exchange connected — don't claim "none reachable"
+            # (the user can see it DID connect to one). Name what works, what's
+            # blocked, and that arbitrage needs two at once.
+            raise RuntimeError(
+                f"Un seul exchange est joignable depuis ce reseau ({', '.join(connected)}), "
+                f"mais l'arbitrage compare les prix entre DEUX exchanges au minimum. "
+                f"Bloque(s) ici : {', '.join(blocked)} — souvent un 403/une restriction de ton "
+                f"operateur ou de ta region, pas un bug du bot. Deux solutions : rends-les "
+                f"joignables (autre reseau Wi-Fi/4G, ou un VPN), OU remplace-les dans "
+                f"config.yaml par un exchange qui marche chez toi (ex. coinbase, bybit) et "
+                f"ajoute ses cles API dans .env."
+            ) from None
         if await check_internet_connectivity():
             raise RuntimeError(
                 "Internet fonctionne sur cette machine, mais aucun exchange crypto n'est joignable "
