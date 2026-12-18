@@ -128,3 +128,20 @@ def test_every_category_returns_nonempty_french_message():
     ]:
         _, message = classify_error(exc)
         assert isinstance(message, str) and len(message) > 0
+
+
+def test_describe_error_names_the_failing_request():
+    # The screenshot of a failed connection must show WHICH request was
+    # refused, so we never again have to guess which endpoint got the 403.
+    from bot.diagnostics import describe_error
+    err = Exception("kucoin GET https://api.kucoin.com/api/ua/v2/account/mode?x=1 403 Forbidden")
+    msg = describe_error(err)
+    assert "403" in msg
+    assert "https://api.kucoin.com/api/ua/v2/account/mode" in msg
+    assert "?x=1" not in msg
+
+
+def test_describe_error_without_url_is_just_the_reason():
+    from bot.diagnostics import classify_error, describe_error
+    err = Exception("Connection refused")
+    assert describe_error(err) == classify_error(err)[1]

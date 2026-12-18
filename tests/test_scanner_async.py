@@ -116,3 +116,23 @@ async def test_scan_uses_price_feed_snapshot_when_set():
     assert len(opportunities) == 1
     assert opportunities[0].buy_exchange == "a"
     assert opportunities[0].sell_exchange == "b"
+
+
+async def test_missing_realtime_prices_fall_back_to_rest():
+    # WebSocket blocked for exchange b (antivirus, box, firewall...): its price
+    # must come over REST instead of the bot waiting for prices forever.
+    a = FakeClient("a", ticker_error=AssertionError("a is streamed — no REST"))
+    b = FakeClient("b", prices={"BTC/USDT": 105.0})
+    scanner = make_scanner([a, b], ["BTC/USDT"], threshold=0.005)
+    scanner.price_feed = _FakeFeed({"a": {"BTC/USDT": 100.0}})
+    opportunities = await scanner.scan()
+    assert len(opportunities) == 1
+    assert (opportunities[0].buy_exchange, opportunities[0].sell_exchange) == ("a", "b")
+
+
+async def test_rest_fallback_when_no_stream_works_at_all():
+    a = FakeClient("a", prices={"BTC/USDT": 100.0})
+    b = FakeClient("b", prices={"BTC/USDT": 105.0})
+    scanner = make_scanner([a, b], ["BTC/USDT"], threshold=0.005)
+    scanner.price_feed = _FakeFeed({})
+    assert len(await scanner.scan()) == 1

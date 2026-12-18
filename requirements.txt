@@ -1,4 +1,5 @@
-ccxt>=4.3.0
+# Version testee : une nouvelle version de ccxt peut changer la facon de se connecter aux exchanges.
+ccxt==4.5.98
 python-dotenv>=1.0.0
 PyYAML>=6.0
 aiohttp>=3.9.0

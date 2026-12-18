@@ -10,7 +10,7 @@ import aiohttp
 
 from bot import __version__
 from bot.config import load_config
-from bot.diagnostics import AUTH, GEOBLOCK, classify_error
+from bot.diagnostics import AUTH, GEOBLOCK, classify_error, describe_error
 from bot.dns_fallback import install as install_dns_fallback
 from bot.exchange_client import ExchangeClient
 from bot.executor import TradeAborted, TradeExecutor
@@ -140,7 +140,8 @@ async def connect_with_retries(
         # wasting five attempts on them.
         transient = {}
         for exchange_id, error in failures.items():
-            category, reason = classify_error(error)
+            category, _ = classify_error(error)
+            reason = describe_error(error)
             if category in (AUTH, GEOBLOCK):
                 logger.warning("%s ignore pour cette session — %s", exchange_id, reason)
                 await scanner.clients[exchange_id].close()
@@ -153,7 +154,7 @@ async def connect_with_retries(
 
         if attempt == attempts:
             for exchange_id, error in transient.items():
-                _, reason = classify_error(error)
+                reason = describe_error(error)
                 logger.warning(
                     "%s injoignable apres %d tentatives — %s (exchange ignore pour cette session)",
                     exchange_id,

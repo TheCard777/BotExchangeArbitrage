@@ -116,3 +116,32 @@ async def test_ignores_non_positive_prices():
     snapshot = await _run_briefly(feed)
     # price 0 is never stored, so the exchange stays out of the snapshot
     assert "zero" not in snapshot
+
+
+async def test_reconnect_delay_backs_off_instead_of_spamming(monkeypatch):
+    # A stream that can never connect (WebSockets blocked) must wait longer
+    # and longer between retries — 2s, 4s, 8s... capped — not every 2s forever.
+    import bot.price_feed as feed_module
+
+    delays = []
+    real_wait_for = asyncio.wait_for
+
+    async def recording_wait_for(awaitable, timeout):
+        delays.append(timeout)
+        if len(delays) >= 7:
+            feed._stop.set()
+        awaitable.close()
+        raise asyncio.TimeoutError
+
+    class AlwaysFails:
+        id = "x"
+
+        async def watch_ticker(self, symbol):
+            raise ConnectionError("Cannot connect to host ws.example.com")
+
+    monkeypatch.setattr(feed_module.asyncio, "wait_for", recording_wait_for)
+    feed = RealtimePriceFeed({"x": AlwaysFails()}, ["BTC/USDT"], reconnect_delay=2.0,
+                             max_reconnect_delay=60.0)
+    await feed._watch("x", AlwaysFails(), "BTC/USDT")
+    monkeypatch.setattr(feed_module.asyncio, "wait_for", real_wait_for)
+    assert delays == [2.0, 4.0, 8.0, 16.0, 32.0, 60.0, 60.0]

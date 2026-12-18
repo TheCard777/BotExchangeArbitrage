@@ -16,24 +16,33 @@ from __future__ import annotations
 import asyncio
 import logging
 
-from bot.diagnostics import classify_error
+from bot.diagnostics import describe_error
 
 logger = logging.getLogger("arbitrage.feed")
 
 
 class RealtimePriceFeed:
-    def __init__(self, clients: dict, pairs: list[str], reconnect_delay: float = 2.0):
+    def __init__(
+        self,
+        clients: dict,
+        pairs: list[str],
+        reconnect_delay: float = 2.0,
+        max_reconnect_delay: float = 60.0,
+    ):
         self.clients = clients
         self.pairs = pairs
         self.reconnect_delay = reconnect_delay
+        self.max_reconnect_delay = max_reconnect_delay
         self.prices: dict[str, dict[str, float]] = {eid: {} for eid in clients}
         self._tasks: list[asyncio.Task] = []
         self._stop = asyncio.Event()
 
     async def _watch(self, exchange_id: str, client, pair: str) -> None:
+        failures = 0
         while not self._stop.is_set():
             try:
                 ticker = await client.watch_ticker(pair)
+                failures = 0
                 last = (ticker or {}).get("last")
                 if last is not None:
                     price = float(last)
@@ -51,18 +60,23 @@ class RealtimePriceFeed:
                     logger.info("%s ne propose pas %s — paire ignoree.", exchange_id, pair)
                     self.prices[exchange_id].pop(pair, None)
                     return
-                _, reason = classify_error(error)
+                # Back off progressively (2s, 4s, 8s... up to 60s): a stream that
+                # can't connect (e.g. WebSockets blocked on this network) must not
+                # flood the log every 2 seconds. Prices keep coming over REST.
+                failures += 1
+                delay = min(self.reconnect_delay * 2 ** (failures - 1), self.max_reconnect_delay)
                 logger.warning(
-                    "Flux temps reel %s %s interrompu — %s. Reconnexion dans %.0fs...",
+                    "Flux temps reel %s %s interrompu — %s. Reconnexion dans %.0fs "
+                    "(prix lus en REST en attendant)...",
                     exchange_id,
                     pair,
-                    reason,
-                    self.reconnect_delay,
+                    describe_error(error),
+                    delay,
                 )
                 # Drop the stale price so we don't act on an old value.
                 self.prices[exchange_id].pop(pair, None)
                 try:
-                    await asyncio.wait_for(self._stop.wait(), timeout=self.reconnect_delay)
+                    await asyncio.wait_for(self._stop.wait(), timeout=delay)
                 except asyncio.TimeoutError:
                     pass
 

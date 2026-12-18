@@ -2,9 +2,18 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from dataclasses import dataclass
 
 from bot.exchange_client import ExchangeClient
+
+logger = logging.getLogger("arbitrage.scanner")
+
+
+def _lists_pair(client, pair: str) -> bool:
+    """True if the exchange lists the pair (unknown → assume yes)."""
+    has_market = getattr(client, "has_market", None)
+    return has_market(pair) if callable(has_market) else True
 
 
 @dataclass
@@ -86,6 +95,7 @@ class ArbitrageScanner:
         self.min_profit_threshold = min_profit_threshold
         # When set, prices come from this live WebSocket cache instead of REST.
         self.price_feed = price_feed
+        self._rest_fallback_active = False
         # Summary of the most recent scan, so the bot can show a heartbeat
         # (it's alive, and the best spread it saw) even when nothing beats the
         # profit threshold — which is the normal case most of the time.
@@ -95,13 +105,43 @@ class ArbitrageScanner:
         await asyncio.gather(*(client.load_markets() for client in self.clients.values()))
 
     async def _fetch_all_tickers(self) -> dict[str, dict[str, float]]:
-        # Real-time mode: read the live WebSocket cache, no network cost.
-        if self.price_feed is not None:
-            return self.price_feed.snapshot()
+        if self.price_feed is None:
+            return await self._fetch_rest_tickers({eid: list(self.pairs) for eid in self.clients})
+
+        # Real-time mode: read the live WebSocket cache (no network cost), and
+        # fall back to a plain REST read for any pair the stream hasn't priced
+        # — not started yet, or WebSockets blocked on this network (antivirus,
+        # box, company firewall). Without this, a blocked stream meant the bot
+        # waited for prices forever.
+        tickers = self.price_feed.snapshot()
+        missing = {
+            eid: [p for p in self.pairs
+                  if p not in tickers.get(eid, {}) and _lists_pair(client, p)]
+            for eid, client in self.clients.items()
+        }
+        missing = {eid: pairs for eid, pairs in missing.items() if pairs}
+        if missing:
+            if not self._rest_fallback_active:
+                logger.info(
+                    "Prix temps reel pas (encore) disponibles pour %d paire(s) — lecture "
+                    "classique (REST) en attendant, le bot continue de scanner.",
+                    sum(len(p) for p in missing.values()),
+                )
+            for eid, prices in (await self._fetch_rest_tickers(missing)).items():
+                tickers.setdefault(eid, {}).update(prices)
+        elif self._rest_fallback_active:
+            logger.info("Prix temps reel (WebSocket) recus partout — lecture REST arretee.")
+        self._rest_fallback_active = bool(missing)
+        return tickers
+
+    async def _fetch_rest_tickers(
+        self, wanted: dict[str, list[str]]
+    ) -> dict[str, dict[str, float]]:
+        """Read the last price of each wanted pair over plain REST."""
 
         async def fetch_for_exchange(exchange_id: str, client: ExchangeClient):
             results = {}
-            for pair in self.pairs:
+            for pair in wanted.get(exchange_id, []):
                 try:
                     ticker = await client.fetch_ticker(pair)
                     last = (ticker or {}).get("last")
@@ -118,7 +158,7 @@ class ArbitrageScanner:
             return exchange_id, results
 
         results = await asyncio.gather(
-            *(fetch_for_exchange(eid, c) for eid, c in self.clients.items()),
+            *(fetch_for_exchange(eid, c) for eid, c in self.clients.items() if eid in wanted),
             return_exceptions=True,
         )
         return {

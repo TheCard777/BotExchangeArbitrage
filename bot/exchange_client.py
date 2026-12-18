@@ -2,13 +2,14 @@
 from __future__ import annotations
 
 import logging
+import re
 
 # ccxt.pro is a superset of ccxt.async_support: same REST methods, plus
 # WebSocket streaming (watch_ticker) for real-time prices.
 import ccxt.pro as ccxt
 
 from bot.config import Config
-from bot.diagnostics import BLOCKED, NETWORK, TIMEOUT, classify_error
+from bot.diagnostics import BLOCKED, NETWORK, TIMEOUT, classify_error, describe_error
 
 logger = logging.getLogger("arbitrage.exchange")
 
@@ -19,6 +20,53 @@ logger = logging.getLogger("arbitrage.exchange")
 ALTERNATE_HOSTNAMES = {"bybit": "bytick.com"}
 # Failure categories where trying the alternate domain makes sense.
 _FALLBACK_CATEGORIES = {NETWORK, BLOCKED, TIMEOUT}
+
+# Credential fields stripped from the key-less "public twin" used to load markets.
+_CREDENTIAL_FIELDS = ("apiKey", "secret", "password", "uid")
+
+# ccxt methods that load DERIVATIVES markets (swaps, futures, options,
+# contracts). Some exchanges (MEXC, BingX) call them whatever the options say,
+# so on the market-loading twin they are replaced by an empty result.
+_DERIVATIVE_MARKET_LOADERS = re.compile(r"^fetch_\w*(swap|future|option|contract)\w*_markets$")
+
+
+def _skip_derivative_markets(exchange) -> None:
+    async def no_markets(*_args, **_kwargs):
+        return []
+
+    for name in dir(exchange):
+        if _DERIVATIVE_MARKET_LOADERS.match(name):
+            setattr(exchange, name, no_markets)
+
+
+def _disabled(value):
+    """Turn a market-type switch off, keeping its shape (bool or sub-dict)."""
+    if isinstance(value, dict):
+        return {key: False for key in value}
+    return False
+
+
+def spot_only_options(defaults: dict) -> dict:
+    """ccxt option overrides that make an exchange load SPOT markets only.
+
+    The bot only trades spot, but recent ccxt versions also load futures, swaps,
+    options and margin markets at startup — from separate endpoints, often on
+    separate domains (api-futures.kucoin.com, hbdm.vn, ...) that are geo-blocked
+    in many countries. A single refused derivatives call (403) used to fail the
+    whole exchange as "unreachable" even though its spot API worked fine."""
+    overrides = {"defaultType": "spot", "fetchMargins": False}
+    fetch_markets = defaults.get("fetchMarkets")
+    if isinstance(fetch_markets, dict) and "types" in fetch_markets:
+        types = fetch_markets["types"]
+        if isinstance(types, list):
+            spot_types = ["spot"]
+        elif isinstance(types, dict):
+            spot_types = {name: (True if name == "spot" else _disabled(value))
+                          for name, value in types.items()}
+        else:
+            spot_types = types
+        overrides["fetchMarkets"] = {**fetch_markets, "types": spot_types}
+    return overrides
 
 
 class ExchangeClient:
@@ -58,7 +106,14 @@ class ExchangeClient:
         self._params = params
         self._alt_hostname = ALTERNATE_HOSTNAMES.get(exchange_id)
         self._tried_alt = False
-        self.exchange = exchange_class(params)
+        self._account_mode_checked = False
+        self.exchange = self._build(params)
+
+    def _build(self, params: dict):
+        """Instantiate the ccxt exchange, restricted to spot markets."""
+        exchange = self._exchange_class(params)
+        exchange.options.update(spot_only_options(exchange.options))
+        return exchange
 
     async def _switch_to_alternate_domain(self) -> None:
         self._tried_alt = True
@@ -72,18 +127,41 @@ class ExchangeClient:
             await self.exchange.close(clean_instance_data=True)
         except Exception:
             pass
-        params = dict(self._params)
-        params["hostname"] = self._alt_hostname
-        self.exchange = self._exchange_class(params)
+        self._params = {**self._params, "hostname": self._alt_hostname}
+        self._account_mode_checked = False
+        self.exchange = self._build(self._params)
+
+    async def _load_public_spot_markets(self):
+        """Load spot markets through a KEY-LESS twin of this exchange, then hand
+        them to the authenticated client.
+
+        With API keys set, ccxt's load_markets also calls private endpoints
+        (account mode, margin pairs, wallet config...) that the bot doesn't
+        need and that are refused in many countries or for keys without margin
+        rights — a 403 there used to make the exchange look unreachable. The
+        markets themselves are public data, so loading them without keys only
+        touches the public spot endpoints, like a simple price app does."""
+        public_params = {k: v for k, v in self._params.items() if k not in _CREDENTIAL_FIELDS}
+        public = self._build(public_params)
+        _skip_derivative_markets(public)
+        try:
+            await public.load_markets()
+            self.exchange.set_markets_from_exchange(public)
+        finally:
+            try:
+                await public.close()
+            except Exception:
+                pass
+        return self.exchange.markets
 
     async def load_markets(self):
         try:
-            return await self.exchange.load_markets()
+            return await self._load_public_spot_markets()
         except Exception as error:  # noqa: BLE001 — inspect then re-raise
             category, _ = classify_error(error)
             if self._alt_hostname and not self._tried_alt and category in _FALLBACK_CATEGORIES:
                 await self._switch_to_alternate_domain()
-                return await self.exchange.load_markets()
+                return await self._load_public_spot_markets()
             raise
 
     def has_market(self, symbol: str) -> bool:
@@ -131,10 +209,33 @@ class ExchangeClient:
         """Wait for the next real-time ticker update over WebSocket."""
         return await self.exchange.watch_ticker(symbol)
 
+    async def _ensure_account_mode(self) -> None:
+        """Recent ccxt versions check, before EVERY balance read and order on
+        KuCoin, whether the account is a Unified Trading Account — through a
+        separate endpoint (/api/ua/v2/account/mode) that is refused (403) in
+        some regions even though the classic spot API works. Run that check
+        once ourselves; if it's refused, use the classic account mode (that of
+        the vast majority of accounts) instead of failing every trade."""
+        if self._account_mode_checked or not hasattr(self.exchange, "is_uta_enabled"):
+            return
+        self._account_mode_checked = True
+        try:
+            await self.exchange.is_uta_enabled()
+        except Exception as error:  # noqa: BLE001 — fall back, don't block trading
+            self.exchange.options["uta"] = False
+            logger.warning(
+                "%s : verification du type de compte (compte unifie) refusee — le bot "
+                "utilise le compte classique. Detail : %s",
+                self.id,
+                describe_error(error),
+            )
+
     async def fetch_balance(self):
+        await self._ensure_account_mode()
         return await self.exchange.fetch_balance()
 
     async def create_market_order(self, symbol: str, side: str, amount: float):
+        await self._ensure_account_mode()
         return await self.exchange.create_order(symbol, "market", side, amount)
 
     async def close(self):

@@ -7,6 +7,8 @@ instead of dumping a cryptic stack trace.
 """
 from __future__ import annotations
 
+import re
+
 # (category, message) — category is a stable key for code, message is shown.
 GEOBLOCK = "geoblock"
 BLOCKED = "blocked"
@@ -143,3 +145,22 @@ def classify_error(exc: BaseException) -> tuple[str, str]:
             "coupe un eventuel VPN/proxy, ou essaie un autre reseau."
         )
     return UNKNOWN, f"Erreur inattendue : {type(exc).__name__}: {exc}"
+
+
+_URL_RE = re.compile(r"https?://[^\s'\"]+")
+
+
+def failing_url(exc: BaseException) -> str | None:
+    """The URL of the request that failed, when the error mentions one (ccxt
+    errors usually do: "kucoin GET https://api.kucoin.com/... 403 ...")."""
+    match = _URL_RE.search(str(exc))
+    return match.group(0).split("?")[0] if match else None
+
+
+def describe_error(exc: BaseException) -> str:
+    """classify_error's message plus the exact request that failed, so a
+    screenshot of the log shows WHICH endpoint was refused — not just that
+    the exchange was."""
+    _, reason = classify_error(exc)
+    url = failing_url(exc)
+    return f"{reason} [requete en echec : {url}]" if url else reason
