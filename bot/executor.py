@@ -95,9 +95,31 @@ class TradeExecutor:
         trade_size_quote = min(self.config.max_trade_size_quote, available)
 
         if trade_size_quote <= 0:
+            # Cross-exchange arbitrage buys and sells AT THE SAME TIME, so it
+            # needs inventory on BOTH sides at once: the quote currency on the
+            # buy exchange AND the base currency already sitting on the sell
+            # exchange. Holding only quote on one side is NOT enough — the most
+            # common confusion ("but I have money in the bot!").
+            if base_free <= 0:
+                reason = (
+                    f"you hold 0 {base} on {opportunity.sell_exchange} to sell. "
+                    f"To sell {base} on {opportunity.sell_exchange} the instant it buys on "
+                    f"{opportunity.buy_exchange}, that {base} must already be on "
+                    f"{opportunity.sell_exchange} first"
+                )
+            elif quote_free <= 0:
+                reason = (
+                    f"you hold 0 {quote} on {opportunity.buy_exchange} to buy with"
+                )
+            else:
+                reason = "one side is below the per-trade minimum once capped"
             raise TradeAborted(
-                f"Insufficient balance: {quote_free:.2f} {quote} on {opportunity.buy_exchange}, "
-                f"{base_free:.6f} {base} on {opportunity.sell_exchange}"
+                f"Insufficient balance for {opportunity.pair} "
+                f"({opportunity.buy_exchange}->{opportunity.sell_exchange}): {reason}. "
+                f"Have {quote_free:.2f} {quote} on {opportunity.buy_exchange} and "
+                f"{base_free:.6f} {base} on {opportunity.sell_exchange}. "
+                f"Cross-exchange arbitrage needs BOTH funded before it can trade: "
+                f"{quote} on {opportunity.buy_exchange} AND {base} on {opportunity.sell_exchange}."
             )
         return trade_size_quote
 
