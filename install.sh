@@ -40,18 +40,24 @@ fi
 
 if [ -f .venv/bin/python ]; then
   VENV_PYTHON=.venv/bin/python
-  VENV_PIP=.venv/bin/pip
 elif [ -f .venv/Scripts/python.exe ]; then
   VENV_PYTHON=.venv/Scripts/python.exe
-  VENV_PIP=.venv/Scripts/pip.exe
 else
   echo "Erreur : environnement Python introuvable apres sa creation."
   exit 1
 fi
 
 echo "Installation des dependances..."
-"$VENV_PIP" install --upgrade pip -q
-"$VENV_PIP" install -r requirements.txt -q
+# Always go through "python -m pip": on Windows, pip.exe cannot replace itself
+# and the upgrade fails with "To modify pip, please run the following command".
+# Upgrading pip is only a nice-to-have, so a failure here must not stop the install.
+"$VENV_PYTHON" -m pip install --upgrade pip -q || echo "(mise a jour de pip ignoree, on continue)"
+if ! "$VENV_PYTHON" -m pip install -r requirements.txt -q; then
+  echo ""
+  echo "Erreur pendant l'installation des dependances (voir le message ci-dessus)."
+  echo "Verifie ta connexion internet puis relance ./install.sh"
+  exit 1
+fi
 
 echo ""
 # In Git Bash (mintty) getpass can't hide the API-key input; winpty gives a
