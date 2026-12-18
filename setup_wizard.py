@@ -9,7 +9,12 @@ import getpass
 import sys
 from pathlib import Path
 
-from bot.config import PASSPHRASE_EXCHANGES
+from bot.config import (
+    PASSPHRASE_EXCHANGES,
+    PASTE_HINT,
+    clean_credential,
+    has_control_characters,
+)
 
 
 def _masked_input_supported() -> bool:
@@ -24,9 +29,29 @@ def _masked_input_supported() -> bool:
 
 
 def read_secret(prompt: str) -> str:
-    """Read an API key/secret. Masked (hidden) where the terminal supports it;
-    visible input otherwise so the user can always type instead of hitting a
-    frozen or crashing prompt."""
+    """Read an API key/secret and make sure it is usable.
+
+    A key holding an invisible control character (Ctrl+V in Git Bash inserts
+    one instead of pasting) is refused on the spot and asked again, instead of
+    being saved and failing later with a cryptic error. Since the input is
+    hidden, the number of characters received is shown so a paste that did
+    not work is visible right away.
+    """
+    while True:
+        value = clean_credential(_read_secret_once(prompt))
+        if not has_control_characters(value):
+            if value:
+                print(f"    -> recu ({len(value)} caracteres)")
+            return value
+        print("    !! Caractere invisible detecte : cette saisie n'est pas valide.")
+        print(f"    {PASTE_HINT}")
+        print("    Recommence (ou Entree pour passer).")
+
+
+def _read_secret_once(prompt: str) -> str:
+    """Masked (hidden) input where the terminal supports it; visible input
+    otherwise so the user can always type instead of hitting a frozen or
+    crashing prompt."""
     if not _masked_input_supported():
         try:
             return input(prompt).strip()
@@ -306,6 +331,8 @@ def collect_api_keys(exchanges: list[str]) -> dict[str, tuple[str, str, str]]:
         print("c'est normal, c'est pour proteger ta cle. Colle ta cle, puis Entree.")
     else:
         print("Astuce : ta saisie sera VISIBLE a l'ecran ici — c'est normal.")
+    print("Pour coller : clic droit (puis Paste/Coller) ou Maj+Inser.")
+    print("PAS Ctrl+V : dans cette fenetre il ne colle pas.")
     print("Laisse vide et appuie sur Entree pour passer un exchange.")
     print()
     keys = {}
@@ -324,6 +351,31 @@ def collect_api_keys(exchanges: list[str]) -> dict[str, tuple[str, str, str]]:
     return keys
 
 
+def _env_value(value: str) -> str:
+    """Quote a value for .env so it reads back exactly as typed: without
+    quotes, python-dotenv cuts "abc #1" to "abc" and drops a leading quote."""
+    if not value:
+        return ""
+    return "'" + value.replace("\\", "\\\\").replace("'", "\\'") + "'"
+
+
+def corrupted_env_entries(env_path: Path) -> list[str]:
+    """Names of the API credentials in an existing .env holding an invisible
+    control character (they can never work)."""
+    from dotenv import dotenv_values
+
+    try:
+        values = dotenv_values(env_path, interpolate=False)
+    except Exception:
+        return []
+    return [
+        name
+        for name, value in values.items()
+        if name.endswith(("_API_KEY", "_API_SECRET", "_API_PASSPHRASE"))
+        and has_control_characters(clean_credential(value))
+    ]
+
+
 def write_env(keys: dict[str, tuple[str, str, str]]) -> None:
     lines = ["# Genere par setup_wizard.py. Ne partage jamais ce fichier.", ""]
     for exchange_id, creds in keys.items():
@@ -331,10 +383,10 @@ def write_env(keys: dict[str, tuple[str, str, str]]) -> None:
         api_key, api_secret = creds[0], creds[1]
         passphrase = creds[2] if len(creds) > 2 else ""
         prefix = exchange_id.upper()
-        lines.append(f"{prefix}_API_KEY={api_key}")
-        lines.append(f"{prefix}_API_SECRET={api_secret}")
+        lines.append(f"{prefix}_API_KEY={_env_value(api_key)}")
+        lines.append(f"{prefix}_API_SECRET={_env_value(api_secret)}")
         if exchange_id in PASSPHRASE_EXCHANGES:
-            lines.append(f"{prefix}_API_PASSPHRASE={passphrase}")
+            lines.append(f"{prefix}_API_PASSPHRASE={_env_value(passphrase)}")
         lines.append("")
     (ROOT_DIR / ".env").write_text("\n".join(lines))
 
@@ -363,7 +415,17 @@ def main() -> None:
 
     existing_env = ROOT_DIR / ".env"
     if existing_env.exists():
-        keep = ask("Une configuration existe deja. La remplacer ? (o/n)", "n")
+        corrupted = corrupted_env_entries(existing_env)
+        if corrupted:
+            print("ATTENTION : ta configuration actuelle contient une cle invalide")
+            print(f"({', '.join(corrupted)} : caractere invisible).")
+            print(PASTE_HINT)
+            print("Reponds 'o' pour la remplacer et recoller tes cles.")
+            print()
+        keep = ask(
+            "Une configuration existe deja. La remplacer ? (o/n)",
+            "o" if corrupted else "n",
+        )
         if keep.lower() not in ("o", "oui", "y", "yes"):
             print("Configuration existante conservee. Aucun changement effectue.")
             return

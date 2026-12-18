@@ -51,6 +51,14 @@ _AUTH_MESSAGE = (
     "demonstration (aucune cle requise). Reessayer ne corrigera pas une cle invalide."
 )
 
+_CORRUPTED_KEY_MESSAGE = (
+    "Ta cle API contient un caractere invisible, donc la requete n'est meme pas "
+    "envoyee. Ce n'est PAS un blocage reseau. C'est presque toujours un Ctrl+V : "
+    "dans la fenetre Git Bash, Ctrl+V ne colle pas, il ajoute un caractere "
+    "invisible. Relance ./install.sh, reponds 'o' pour remplacer la configuration "
+    "et colle tes cles avec un clic droit ou Maj+Inser (Shift+Insert)."
+)
+
 
 def classify_http_status(status: int) -> tuple[str | None, str]:
     """Classify a *literal* HTTP status from a raw probe to an exchange API.
@@ -90,6 +98,10 @@ def classify_error(exc: BaseException) -> tuple[str, str]:
     # strong signal even when the message has no recognizable keyword.
     type_names = {cls.__name__.lower() for cls in type(exc).__mro__}
 
+    # Must run before the "forbidden"/403 check: aiohttp's "Forbidden control
+    # character detected in headers" is a corrupted API key, not a network block.
+    if "control character" in text or "header injection" in text:
+        return AUTH, _CORRUPTED_KEY_MESSAGE
     if any(h in text for h in _GEOBLOCK_HINTS):
         return GEOBLOCK, (
             "L'exchange refuse les connexions depuis ce pays/region (restriction legale, "

@@ -145,3 +145,14 @@ def test_describe_error_without_url_is_just_the_reason():
     from bot.diagnostics import classify_error, describe_error
     err = Exception("Connection refused")
     assert describe_error(err) == classify_error(err)[1]
+
+
+def test_invisible_character_in_key_is_not_reported_as_a_network_block():
+    # aiohttp's wording contains "Forbidden", which used to be read as a 403.
+    error = ValueError(
+        "Forbidden control character detected in headers. Potential header injection attack."
+    )
+    category, message = classify_error(error)
+    assert category == AUTH
+    assert "Ctrl+V" in message
+    assert "PAS un blocage reseau" in message

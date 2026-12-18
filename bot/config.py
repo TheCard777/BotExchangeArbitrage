@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -13,6 +14,53 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 # Exchanges that require a third credential (an API passphrase) on top of the
 # key and secret. Without it, real-mode auth on these exchanges fails.
 PASSPHRASE_EXCHANGES = {"kucoin", "okx", "bitget"}
+
+# Zero-width characters and BOMs that copy-paste from a web page or a PDF can
+# slip into a key. Never part of a real key, so they are silently dropped.
+_INVISIBLE_CHARS_RE = re.compile("[\u200b\u200c\u200d\u2060\ufeff]")
+# Control characters (code < 32, DEL). The usual culprit is Ctrl+V in the Git
+# Bash window: it does NOT paste there, it inserts the character \x16. HTTP
+# refuses such a key ("Forbidden control character detected in headers").
+_CONTROL_CHARS_RE = re.compile(r"[\x00-\x1f\x7f]")
+
+PASTE_HINT = (
+    "C'est presque toujours un Ctrl+V : dans la fenetre Git Bash, Ctrl+V ne colle "
+    "pas, il ajoute un caractere invisible a la place. Colle avec un clic droit "
+    "(puis Paste/Coller) ou avec Maj+Inser (Shift+Insert)."
+)
+
+
+def clean_credential(value: str | None) -> str:
+    """Drop surrounding whitespace and invisible zero-width characters."""
+    return _INVISIBLE_CHARS_RE.sub("", value or "").strip()
+
+
+def has_control_characters(value: str) -> bool:
+    return _CONTROL_CHARS_RE.search(value or "") is not None
+
+
+_CREDENTIAL_ENV_SUFFIXES = (
+    ("apiKey", "API_KEY"),
+    ("secret", "API_SECRET"),
+    ("password", "API_PASSPHRASE"),
+)
+
+
+def credentials_from_env(exchange_id: str) -> tuple[dict[str, str], list[str]]:
+    """Read one exchange's credentials from the environment.
+
+    Returns (credentials, names of the variables holding a control character).
+    """
+    prefix = exchange_id.upper()
+    creds: dict[str, str] = {}
+    corrupted: list[str] = []
+    for field_name, suffix in _CREDENTIAL_ENV_SUFFIXES:
+        variable = f"{prefix}_{suffix}"
+        value = clean_credential(os.getenv(variable, ""))
+        if has_control_characters(value):
+            corrupted.append(variable)
+        creds[field_name] = value
+    return creds, corrupted
 
 
 @dataclass
@@ -93,7 +141,8 @@ def _non_negative(raw: dict, key: str, default: float) -> float:
 
 
 def load_config(config_path: str | Path = ROOT_DIR / "config.yaml") -> Config:
-    load_dotenv(ROOT_DIR / ".env")
+    # interpolate=False: a "$" inside a key or passphrase must stay a "$".
+    load_dotenv(ROOT_DIR / ".env", interpolate=False)
 
     try:
         with open(config_path) as f:
@@ -129,14 +178,18 @@ def load_config(config_path: str | Path = ROOT_DIR / "config.yaml") -> Config:
         )
 
     api_keys = {}
+    corrupted: list[str] = []
     for exchange_id in exchanges:
-        prefix = exchange_id.upper()
-        api_keys[exchange_id] = {
-            "apiKey": os.getenv(f"{prefix}_API_KEY", ""),
-            "secret": os.getenv(f"{prefix}_API_SECRET", ""),
-            # Only some exchanges (KuCoin, OKX) use a passphrase; empty for the rest.
-            "password": os.getenv(f"{prefix}_API_PASSPHRASE", ""),
-        }
+        # Only some exchanges (KuCoin, OKX, Bitget) use a passphrase; empty for the rest.
+        api_keys[exchange_id], bad = credentials_from_env(exchange_id)
+        corrupted.extend(bad)
+    if corrupted:
+        raise ValueError(
+            f"{', '.join(corrupted)} (dans .env) contient un caractere invisible : "
+            "l'exchange refusera la connexion avec cette cle. "
+            f"{PASTE_HINT} Relance ./install.sh, reponds 'o' pour remplacer la "
+            "configuration et recolle tes cles."
+        )
 
     return Config(
         dry_run=bool(raw.get("dry_run", True)),

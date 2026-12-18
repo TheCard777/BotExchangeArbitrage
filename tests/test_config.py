@@ -1,4 +1,5 @@
 """Tests for config loading and validation (bot/config.py)."""
+import os
 import textwrap
 
 import pytest
@@ -371,3 +372,49 @@ def test_binance_does_not_require_passphrase():
     config = _config_with({"binance": {"apiKey": "k", "secret": "s", "password": ""}})
     # No passphrase needed for Binance — must not raise.
     assert config.credentials_for("binance")["apiKey"] == "k"
+
+
+_TWO_EXCHANGES = """
+        exchanges:
+          - kucoin
+          - kraken
+        pairs:
+          - BTC/USDT
+        """
+
+
+def test_key_with_invisible_control_character_is_refused_clearly(tmp_path, monkeypatch):
+    # Ctrl+V in Git Bash types \x16 instead of pasting. aiohttp then refuses
+    # the request with "Forbidden control character detected in headers",
+    # which used to be mistaken for a 403 network block.
+    monkeypatch.setenv("KUCOIN_API_KEY", "\x16")
+    monkeypatch.setenv("KUCOIN_API_SECRET", "s")
+    monkeypatch.setenv("KUCOIN_API_PASSPHRASE", "p")
+    path = write_config(tmp_path, _TWO_EXCHANGES)
+    with pytest.raises(ValueError, match="KUCOIN_API_KEY") as error:
+        load_config(path)
+    assert "Ctrl+V" in str(error.value)
+    assert "clic droit" in str(error.value)
+
+
+def test_keys_lose_surrounding_spaces_and_zero_width_characters(tmp_path, monkeypatch):
+    monkeypatch.setenv("KUCOIN_API_KEY", " \ufeffabc\u200b \r")
+    monkeypatch.setenv("KUCOIN_API_SECRET", "s")
+    monkeypatch.setenv("KUCOIN_API_PASSPHRASE", "p")
+    path = write_config(tmp_path, _TWO_EXCHANGES)
+    assert load_config(path).api_keys["kucoin"]["apiKey"] == "abc"
+
+
+def test_dollar_sign_in_passphrase_is_not_expanded(tmp_path, monkeypatch):
+    import bot.config
+
+    # Isolate os.environ: load_dotenv writes into it.
+    monkeypatch.setattr(os, "environ", dict(os.environ))
+    for name in ("KUCOIN_API_KEY", "KUCOIN_API_SECRET", "KUCOIN_API_PASSPHRASE"):
+        os.environ.pop(name, None)
+    monkeypatch.setattr(bot.config, "ROOT_DIR", tmp_path)
+    (tmp_path / ".env").write_text(
+        "KUCOIN_API_KEY='k'\nKUCOIN_API_SECRET='s'\nKUCOIN_API_PASSPHRASE='p${HOME}x'\n"
+    )
+    path = write_config(tmp_path, _TWO_EXCHANGES)
+    assert load_config(path).api_keys["kucoin"]["password"] == "p${HOME}x"
