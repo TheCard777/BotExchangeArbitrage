@@ -40,6 +40,15 @@ class ExchangeClient:
             # through a proxy/tunnel, this is what lets the bot connect
             # at all instead of failing with DNS/connection errors.
             "aiohttp_trust_env": True,
+            # Some exchanges (KuCoin above all) sit behind Cloudflare, which
+            # returns 403 to requests whose User-Agent looks like a bot/library
+            # rather than a browser — even when the same network reaches the
+            # exchange fine from a normal app. Presenting a real browser
+            # User-Agent avoids that false "blocked" 403.
+            "userAgent": (
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                "(KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36"
+            ),
         }
         # KuCoin/OKX also need an API passphrase; pass it only when present.
         password = creds.get("password", "")

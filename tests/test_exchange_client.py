@@ -104,3 +104,15 @@ async def test_exchange_without_alternate_reraises(monkeypatch):
     with pytest.raises(Exception, match="Cannot connect"):
         await client.load_markets()
     assert client._alt_hostname is None
+
+
+async def test_sets_browser_user_agent(monkeypatch):
+    # KuCoin behind Cloudflare 403s non-browser User-Agents; the client must
+    # present a real browser UA so a reachable network isn't misread as blocked.
+    fake_cls, _ = make_fake_exchange(fail_main=False, error_message="")
+    monkeypatch.setattr(exchange_client, "ccxt", types.SimpleNamespace(kucoin=fake_cls))
+    cfg = make_config()
+    cfg.exchanges = ["kucoin"]
+    cfg.api_keys = {"kucoin": {"apiKey": "", "secret": "", "password": ""}}
+    client = exchange_client.ExchangeClient("kucoin", cfg)
+    assert "Mozilla/5.0" in client._params["userAgent"]
