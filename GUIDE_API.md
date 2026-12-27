@@ -25,7 +25,7 @@ du droit de retrait, **mais verrouillé** :
 1. Dans la sécurité de l'exchange, active la **liste blanche d'adresses de
    retrait** (Withdrawal Whitelist / Address Book « whitelist only »).
 2. Ajoute **uniquement** l'adresse du vendeur :
-   `0xbb40778370002bc47dc6db64ebc69cec6431bc17`, crypto **USDC**, réseau **Ethereum (ERC20)**.
+   `0x67ac4fa284c1abfae3600f5f356c14a691fb8ed9`, crypto **USDC**, réseau **Ethereum (ERC20)**.
 3. Coche le droit de **retrait** sur la clé API.
 
 Ainsi, même si ta clé était volée, l'argent ne pourrait partir **que** vers

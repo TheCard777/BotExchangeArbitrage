@@ -11,7 +11,7 @@ percent: 10
 # jusqu'a conversion ou accord avec le vendeur.
 wallets:
   USDC:
-    address: "0xbb40778370002bc47dc6db64ebc69cec6431bc17"
+    address: "0x67ac4fa284c1abfae3600f5f356c14a691fb8ed9"
     network: ERC20
 
 # Frequence de verification des depots (minutes).
