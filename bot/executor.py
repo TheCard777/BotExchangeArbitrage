@@ -156,8 +156,9 @@ class TradeExecutor:
         fresh_buy = await buy_client.fetch_ticker(opportunity.pair)
         fresh_sell = await sell_client.fetch_ticker(opportunity.pair)
 
-        buy_last = (fresh_buy or {}).get("last")
-        sell_last = (fresh_sell or {}).get("last")
+        # Real prices: ask to buy, bid to sell.
+        buy_last = (fresh_buy or {}).get("ask") or (fresh_buy or {}).get("last")
+        sell_last = (fresh_sell or {}).get("bid") or (fresh_sell or {}).get("last")
         if not buy_last or not sell_last or buy_last <= 0 or sell_last <= 0:
             # Can't confirm a fresh price on both sides — abort rather than
             # trade blind with real money.

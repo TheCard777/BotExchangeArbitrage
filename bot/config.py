@@ -83,6 +83,11 @@ class Config:
     request_timeout_seconds: float = 60.0
     realtime: bool = True
     top_movers: int = 0
+    auto_pairs: bool = False
+    auto_quote_currencies: list[str] = field(default_factory=lambda: ["USDT", "USDC"])
+    auto_min_volume_quote: float = 100_000.0
+    max_believable_profit: float = 0.03
+    depth_check: bool = True
     api_keys: dict[str, dict[str, str]] = field(default_factory=dict)
 
     def credentials_for(self, exchange_id: str) -> dict[str, str]:
@@ -164,10 +169,13 @@ def load_config(config_path: str | Path = ROOT_DIR / "config.yaml") -> Config:
         raise ValueError("config.yaml doit lister au moins 2 exchanges differents.")
 
     pairs = raw.get("pairs")
-    if not isinstance(pairs, list) or not pairs:
+    auto_pairs = isinstance(pairs, str) and pairs.strip().lower() in ("auto", "automatique", "all", "toutes")
+    if auto_pairs:
+        pairs = []
+    elif not isinstance(pairs, list) or not pairs:
         raise ValueError(
-            "config.yaml doit lister au moins une paire sous 'pairs:' (ex: BTC/USDT). "
-            "Relance ./install.sh pour corriger."
+            "config.yaml doit lister au moins une paire sous 'pairs:' (ex: BTC/USDT), "
+            "ou 'pairs: auto'. Relance ./install.sh pour corriger."
         )
     pairs = [str(p).strip().upper() for p in pairs if str(p).strip()]
     invalid_pairs = [p for p in pairs if len(p.split("/")) != 2 or not all(p.split("/"))]
@@ -204,5 +212,10 @@ def load_config(config_path: str | Path = ROOT_DIR / "config.yaml") -> Config:
         request_timeout_seconds=_positive(raw, "request_timeout_seconds", 60.0),
         realtime=bool(raw.get("realtime", True)),
         top_movers=_non_negative_int(raw, "top_movers", 0),
+        auto_pairs=auto_pairs,
+        auto_quote_currencies=[str(q).strip().upper() for q in (raw.get("auto_quote_currencies") or ["USDT", "USDC"]) if str(q).strip()],
+        auto_min_volume_quote=_non_negative(raw, "auto_min_volume_quote", 100_000),
+        max_believable_profit=_positive(raw, "max_believable_profit", 0.03),
+        depth_check=bool(raw.get("depth_check", True)),
         api_keys=api_keys,
     )

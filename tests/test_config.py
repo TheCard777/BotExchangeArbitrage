@@ -418,3 +418,13 @@ def test_dollar_sign_in_passphrase_is_not_expanded(tmp_path, monkeypatch):
     )
     path = write_config(tmp_path, _TWO_EXCHANGES)
     assert load_config(path).api_keys["kucoin"]["password"] == "p${HOME}x"
+
+
+def test_pairs_auto_mode(tmp_path):
+    import yaml
+    from bot.config import load_config
+    path = tmp_path / "config.yaml"
+    path.write_text(yaml.safe_dump({"exchanges": ["kraken", "kucoin"], "pairs": "auto"}))
+    config = load_config(path)
+    assert config.auto_pairs and config.pairs == []
+    assert config.auto_quote_currencies == ["USDT", "USDC"] and config.max_believable_profit == 0.03

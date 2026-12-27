@@ -3,15 +3,25 @@ from bot.scanner import ArbitrageScanner
 from tests.conftest import FakeClient
 
 
-def make_scanner(clients, pairs, threshold=0.0):
-    return ArbitrageScanner({c.id: c for c in clients}, pairs, threshold)
+def make_scanner(clients, pairs, threshold=0.0, **kw):
+    kw.setdefault("depth_check", False)
+    kw.setdefault("max_believable_profit", 1.0)
+    return ArbitrageScanner({c.id: c for c in clients}, pairs, threshold, **kw)
+
+
+def flat(tickers):
+    """Prices are now {'bid', 'ask'} quotes; these fakes give bid == ask."""
+    return {
+        eid: {pair: (q["ask"] if isinstance(q, dict) else q) for pair, q in prices.items()}
+        for eid, prices in tickers.items()
+    }
 
 
 async def test_fetch_all_tickers_collects_prices():
     a = FakeClient("a", prices={"BTC/USDT": 100.0, "ETH/USDT": 5.0})
     b = FakeClient("b", prices={"BTC/USDT": 101.0, "ETH/USDT": 5.1})
     scanner = make_scanner([a, b], ["BTC/USDT", "ETH/USDT"])
-    tickers = await scanner._fetch_all_tickers()
+    tickers = flat(await scanner._fetch_all_tickers())
     assert tickers == {
         "a": {"BTC/USDT": 100.0, "ETH/USDT": 5.0},
         "b": {"BTC/USDT": 101.0, "ETH/USDT": 5.1},
@@ -23,7 +33,7 @@ async def test_fetch_skips_failing_pair_but_keeps_others():
     a = FakeClient("a", prices={"BTC/USDT": 100.0})
     b = FakeClient("b", prices={"BTC/USDT": 101.0, "ETH/USDT": 5.1})
     scanner = make_scanner([a, b], ["BTC/USDT", "ETH/USDT"])
-    tickers = await scanner._fetch_all_tickers()
+    tickers = flat(await scanner._fetch_all_tickers())
     assert tickers["a"] == {"BTC/USDT": 100.0}
     assert tickers["b"] == {"BTC/USDT": 101.0, "ETH/USDT": 5.1}
 
@@ -32,7 +42,7 @@ async def test_fetch_drops_none_and_non_positive_prices():
     a = FakeClient("a", prices={"BTC/USDT": None, "ETH/USDT": 0})
     b = FakeClient("b", prices={"BTC/USDT": 101.0})
     scanner = make_scanner([a, b], ["BTC/USDT", "ETH/USDT"])
-    tickers = await scanner._fetch_all_tickers()
+    tickers = flat(await scanner._fetch_all_tickers())
     # None and 0 are poison for profit math, so they must not appear.
     assert tickers["a"] == {}
     assert tickers["b"] == {"BTC/USDT": 101.0}
@@ -42,7 +52,7 @@ async def test_fetch_survives_exchange_wide_failure():
     a = FakeClient("a", ticker_error=ConnectionError("down"))
     b = FakeClient("b", prices={"BTC/USDT": 101.0})
     scanner = make_scanner([a, b], ["BTC/USDT"])
-    tickers = await scanner._fetch_all_tickers()
+    tickers = flat(await scanner._fetch_all_tickers())
     assert tickers["a"] == {}
     assert tickers["b"] == {"BTC/USDT": 101.0}
 

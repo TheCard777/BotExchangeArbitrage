@@ -18,6 +18,8 @@ import logging
 
 from bot.diagnostics import describe_error
 
+from bot.market_scan import quote_of
+
 logger = logging.getLogger("arbitrage.feed")
 
 
@@ -43,11 +45,9 @@ class RealtimePriceFeed:
             try:
                 ticker = await client.watch_ticker(pair)
                 failures = 0
-                last = (ticker or {}).get("last")
-                if last is not None:
-                    price = float(last)
-                    if price > 0:
-                        self.prices[exchange_id][pair] = price
+                quote = quote_of(ticker)
+                if quote:
+                    self.prices[exchange_id][pair] = quote
             except asyncio.CancelledError:
                 raise
             except (TypeError, ValueError):

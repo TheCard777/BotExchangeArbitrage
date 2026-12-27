@@ -192,11 +192,26 @@ scan_interval_seconds: 10
 exchanges:
 {exchanges_yaml}
 
-pairs:
-{pairs_yaml}
+# pairs: auto -> le bot compare TOUTES les paires presentes sur au moins 2 de
+# tes exchanges (souvent 100 a 400), en une seule requete par exchange.
+# Ou une liste a la main :  pairs: [BTC/USDT, ETH/USDT]
+pairs:{pairs_yaml}
+
+# Mode auto : monnaies de cotation comparees, et volume 24h minimum (en USDT)
+# sur au moins 2 exchanges (un marche mort affiche de faux ecarts).
+auto_quote_currencies: [USDT, USDC]
+auto_min_volume_quote: 100000
 
 # Profit minimum (apres frais) pour agir sur une opportunite. 0.005 = 0.5%.
 min_profit_threshold: 0.005
+
+# Au-dela de cet ecart net (0.03 = 3 %), l'ecart est presque toujours faux :
+# retraits suspendus sur un exchange, ou token different avec le meme nom.
+# Le bot le signale mais ne trade pas.
+max_believable_profit: 0.03
+
+# Verifie le carnet d'ordres avant de valider : prix reel pour la taille du trade.
+depth_check: true
 
 # Montant maximum (en monnaie de cotation, ex: USDT) engage par trade.
 max_trade_size_quote: {max_trade_size_quote}
@@ -385,19 +400,18 @@ def is_live_confirmation(answer: str) -> bool:
     return answer.strip().strip("'\"").strip().upper() == LIVE_CONFIRM_PHRASE
 
 
-def choose_pairs_and_focus() -> tuple[list[str], int]:
-    """Ask how to pick pairs. Fully automatic (watch a broad selection and
-    auto-focus on the most volatile) or manual. Returns (pairs, top_movers)."""
+def choose_pairs_and_focus() -> tuple[list[str] | str, int]:
+    """Ask how to pick pairs. Fully automatic (every pair listed on 2+ of the
+    chosen exchanges) or manual. Returns (pairs or "auto", top_movers)."""
     print()
     print("Comment veux-tu choisir les paires a surveiller ?")
-    print("  1. Automatique (recommande) : le bot surveille une large selection")
-    print("     et se concentre tout seul sur les paires les plus volatiles.")
+    print("  1. Automatique (recommande) : le bot compare TOUTES les paires presentes")
+    print("     sur au moins 2 de tes exchanges (souvent des centaines), sans bloquer")
+    print("     les exchanges : une seule requete par exchange a chaque scan.")
     print("  2. Je choisis mes propres paires.")
     choice = ask_choice("Ton choix", ["1", "2"], default_index=0)
     if choice == "1":
-        # Whole popular list as the universe; the bot auto-focuses on the
-        # AUTO_TOP_MOVERS most volatile and re-adjusts while running.
-        return list(POPULAR_PAIRS), AUTO_TOP_MOVERS
+        return "auto", 0
     pairs = choose_pairs()
     return pairs, choose_top_movers(len(pairs))
 
@@ -508,12 +522,12 @@ def write_env(keys: dict[str, tuple[str, str, str]]) -> None:
 def write_config(
     dry_run: bool,
     exchanges: list[str],
-    pairs: list[str],
+    pairs: list[str] | str,
     max_trade_size_quote: float,
     top_movers: int = 0,
 ) -> None:
     exchanges_yaml = "\n".join(f"  - {e}" for e in exchanges)
-    pairs_yaml = "\n".join(f"  - {p}" for p in pairs)
+    pairs_yaml = " auto" if pairs == "auto" else "".join(f"\n  - {p}" for p in pairs)
     content = CONFIG_TEMPLATE.format(
         dry_run="true" if dry_run else "false",
         exchanges_yaml=exchanges_yaml,

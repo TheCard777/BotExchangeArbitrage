@@ -201,6 +201,19 @@ class ExchangeClient:
     async def fetch_ticker(self, symbol: str):
         return await self.exchange.fetch_ticker(symbol)
 
+    async def fetch_tickers(self):
+        """Every pair's ticker in one request (where the exchange allows it)."""
+        if not self.exchange.has.get("fetchTickers"):
+            raise RuntimeError(f"{self.id} ne donne pas tous les prix en une requete")
+        return await self.exchange.fetch_tickers()
+
+    async def fetch_order_book(self, symbol: str, limit: int = 20):
+        try:
+            return await self.exchange.fetch_order_book(symbol, limit)
+        except Exception:
+            # Some exchanges only accept specific depths (5, 10, 50, 100...).
+            return await self.exchange.fetch_order_book(symbol)
+
     @property
     def supports_websocket(self) -> bool:
         return bool(self.exchange.has.get("watchTicker"))

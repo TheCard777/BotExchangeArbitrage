@@ -11,12 +11,26 @@ exchanges:
   - binance
   - kraken
 
-pairs:
-  - BTC/USDT
-  - ETH/USDT
+# pairs: auto -> le bot compare TOUTES les paires presentes sur au moins 2 de
+# tes exchanges (souvent 100 a 400), en une seule requete par exchange.
+# Ou une liste a la main :  pairs: [BTC/USDT, ETH/USDT]
+pairs: auto
+
+# Mode auto : monnaies de cotation comparees, et volume 24h minimum (en USDT)
+# sur au moins 2 exchanges (un marche mort affiche de faux ecarts).
+auto_quote_currencies: [USDT, USDC]
+auto_min_volume_quote: 100000
 
 # Profit minimum (apres frais) pour agir sur une opportunite. 0.005 = 0.5%.
 min_profit_threshold: 0.005
+
+# Au-dela de cet ecart net (0.03 = 3 %), l'ecart est presque toujours faux :
+# retraits suspendus sur un exchange, ou token different avec le meme nom.
+# Le bot le signale mais ne trade pas.
+max_believable_profit: 0.03
+
+# Verifie le carnet d'ordres avant de valider : prix reel pour la taille du trade.
+depth_check: true
 
 # Montant maximum (en monnaie de cotation, ex: USDT) engage par trade.
 max_trade_size_quote: 100
@@ -32,8 +46,7 @@ max_slippage: 0.002
 request_timeout_seconds: 60
 
 # realtime: true  -> prix en temps reel via WebSocket (recommande).
-# realtime: false -> scan REST classique toutes les scan_interval_seconds
-#                    (utile si ta connexion est trop instable pour le WebSocket).
+# realtime: false -> scan REST toutes les scan_interval_seconds (connexion instable).
 realtime: true
 
 # top_movers: N -> mode automatique : le bot suit les N paires les PLUS

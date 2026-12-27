@@ -36,8 +36,8 @@ async def test_feed_populates_cache_from_stream():
     b = FakeWSClient("b", 101.5)
     feed = RealtimePriceFeed({"a": a, "b": b}, ["BTC/USDT"])
     snapshot = await _run_briefly(feed)
-    assert snapshot["a"]["BTC/USDT"] == 100.0
-    assert snapshot["b"]["BTC/USDT"] == 101.5
+    assert snapshot["a"]["BTC/USDT"]["ask"] == 100.0
+    assert snapshot["b"]["BTC/USDT"]["ask"] == 101.5
 
 
 async def test_feed_reconnects_after_stream_error():
@@ -46,7 +46,7 @@ async def test_feed_reconnects_after_stream_error():
     steady = FakeWSClient("steady", 199.0)
     feed = RealtimePriceFeed({"flaky": flaky, "steady": steady}, ["BTC/USDT"], reconnect_delay=0.01)
     snapshot = await _run_briefly(feed, seconds=0.1)
-    assert snapshot["flaky"]["BTC/USDT"] == 200.0
+    assert snapshot["flaky"]["BTC/USDT"]["ask"] == 200.0
     assert flaky.calls >= 3  # it retried past the failures
 
 

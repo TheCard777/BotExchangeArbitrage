@@ -252,7 +252,15 @@ async def run() -> None:
         logger.warning("Demarrage en mode REEL — des ordres reels seront passes avec de l'argent reel.")
 
     clients = {eid: ExchangeClient(eid, config) for eid in config.exchanges}
-    scanner = ArbitrageScanner(clients, config.pairs, config.min_profit_threshold)
+    scanner = ArbitrageScanner(
+        clients, config.pairs, config.min_profit_threshold,
+        auto_pairs=config.auto_pairs,
+        quote_currencies=config.auto_quote_currencies,
+        min_volume_quote=config.auto_min_volume_quote,
+        max_believable_profit=config.max_believable_profit,
+        depth_check=config.depth_check,
+        trade_size_quote=config.max_trade_size_quote,
+    )
     executor = TradeExecutor(clients, config)
 
     try:
@@ -293,7 +301,8 @@ async def run() -> None:
     # automatically focuses on the most volatile pairs from it, and re-picks
     # them periodically while running (see the loop below).
     universe = list(scanner.pairs)
-    top_movers_on = bool(config.top_movers) and config.top_movers < len(universe)
+    top_movers_on = (not config.auto_pairs and bool(config.top_movers)
+                     and config.top_movers < len(universe))
     if top_movers_on:
         scanner.pairs = await select_top_movers(scanner.clients, universe, config.top_movers)
         logger.info(
@@ -305,7 +314,16 @@ async def run() -> None:
     # Real-time mode: stream prices over WebSocket from the surviving exchanges
     # and scan the live cache fast. Falls back to REST polling if disabled.
     price_feed = None
-    if config.realtime:
+    if config.auto_pairs:
+        # Hundreds of pairs: one bulk request per exchange per scan is far
+        # lighter than hundreds of WebSocket streams, and never gets banned.
+        loop_interval = max(config.scan_interval_seconds, 3.0)
+        logger.info(
+            "Mode AUTO : toutes les paires presentes sur au moins 2 exchanges (%s, volume 24h >= %g) "
+            "— 1 requete par exchange toutes les %gs.",
+            "/".join(config.auto_quote_currencies), config.auto_min_volume_quote, loop_interval,
+        )
+    elif config.realtime:
         price_feed = RealtimePriceFeed(scanner.clients, scanner.pairs)
         price_feed.start()
         scanner.price_feed = price_feed
@@ -358,7 +376,19 @@ async def run() -> None:
             best = summary.get("best")
             if now - last_heartbeat >= heartbeat_every:
                 last_heartbeat = now
-                if best is not None:
+                if best is not None and scanner.auto_pairs:
+                    top = " | ".join(
+                        f"{o.pair} {o.net_profit_fraction * 100:+.2f}% ({o.buy_exchange}->{o.sell_exchange})"
+                        for o in summary.get("top", [])
+                    )
+                    logger.info(
+                        "Scan OK — %d paires comparees sur %d exchanges | top ecarts nets : %s | seuil %.2f%% | "
+                        "%d opportunite(s) exploitable(s)%s",
+                        summary.get("pairs_compared", 0), summary.get("exchanges", 0), top,
+                        scanner.min_profit_threshold * 100, len(opportunities),
+                        f" | {summary['suspects']} ecart(s) suspect(s) ignore(s)" if summary.get("suspects") else "",
+                    )
+                elif best is not None:
                     logger.info(
                         "Scan OK (%d exchanges) — meilleur ecart net : %+.3f%% sur %s (%s->%s) | seuil %.3f%% | %d opportunite(s) exploitable(s)",
                         summary.get("exchanges", 0),
