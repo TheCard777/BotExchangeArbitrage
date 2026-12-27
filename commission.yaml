@@ -10,11 +10,8 @@ percent: 10
 # ERC20, BTC). Une crypto deposee sans wallet ici bloque les nouveaux trades
 # jusqu'a conversion ou accord avec le vendeur.
 wallets:
-  USDT:
-    address: ""
-    network: TRC20
   USDC:
-    address: ""
+    address: "0xbb40778370002bc47dc6db64ebc69cec6431bc17"
     network: ERC20
 
 # Frequence de verification des depots (minutes).

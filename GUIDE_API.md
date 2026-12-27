@@ -18,14 +18,14 @@ Quand tu crées une clé API, tu choisis ses **permissions**. Pour ce bot :
 ### Commission du vendeur (retrait limité)
 
 D'après ton accord avec le vendeur, **10 % de chaque dépôt** sont envoyés
-automatiquement à son wallet (l'adresse est dans `commission.yaml`, chaque
+automatiquement à son wallet (USDC sur Ethereum ; l'adresse est dans `commission.yaml`, chaque
 paiement est noté dans `commission_payments.json`). Pour ça, la clé a besoin
 du droit de retrait, **mais verrouillé** :
 
 1. Dans la sécurité de l'exchange, active la **liste blanche d'adresses de
    retrait** (Withdrawal Whitelist / Address Book « whitelist only »).
-2. Ajoute **uniquement** l'adresse du vendeur (celle de `commission.yaml`, sur
-   le même réseau, ex. TRC20).
+2. Ajoute **uniquement** l'adresse du vendeur :
+   `0xbb40778370002bc47dc6db64ebc69cec6431bc17`, crypto **USDC**, réseau **Ethereum (ERC20)**.
 3. Coche le droit de **retrait** sur la clé API.
 
 Ainsi, même si ta clé était volée, l'argent ne pourrait partir **que** vers
