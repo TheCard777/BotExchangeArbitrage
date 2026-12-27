@@ -195,11 +195,14 @@ réel aux exchanges.
 
 ## Fonctionnement
 
-1. `bot/scanner.py` interroge le dernier prix de chaque paire configurée
-   sur chaque exchange et calcule le profit net (après frais taker) entre
-   un achat sur l'un et une vente sur l'autre.
-2. Les opportunités au-dessus de `min_profit_threshold` sont transmises à
-   `bot/executor.py`.
+1. `bot/scanner.py` lit les prix de chaque exchange (en mode `pairs: auto`,
+   toutes les paires en une requête par exchange) et calcule le profit net
+   (après frais taker) en achetant au prix vendeur (ask) sur l'un et en
+   vendant au prix acheteur (bid) sur l'autre.
+2. Les écarts suspects (au-dessus de `max_believable_profit`) sont écartés,
+   puis le carnet d'ordres confirme le prix réel pour la taille du trade
+   (`depth_check`). Les opportunités restantes au-dessus de
+   `min_profit_threshold` vont à `bot/executor.py`.
 3. En mode `dry_run`, l'exécuteur se contente de logger ce qu'il *ferait*.
    En mode réel : il vérifie les soldes disponibles, recontrôle les prix
    pour détecter un dérapage (`max_slippage`), puis place un ordre d'achat
@@ -208,9 +211,11 @@ réel aux exchanges.
 
 ## Limites connues
 
-- Pas d'analyse de la profondeur du carnet d'ordres — utilise le dernier
-  prix échangé, donc l'exécution réelle peut différer du prix scanné
-  (atténué par le contrôle de dérapage, pas éliminé).
+- Le carnet d'ordres est vérifié au moment du scan ; il peut encore bouger
+  avant l'exécution (atténué par le contrôle de dérapage, pas éliminé).
+- La commission du vendeur (`bot/commission.py`) a besoin du droit de
+  retrait sur la clé API ; sans lui, le bot bloque les nouveaux trades tant
+  qu'elle n'est pas payée.
 - Pas de rééquilibrage automatique des fonds entre exchanges.
 - Pas de persistance entre redémarrages (pas de suivi de position au-delà
   de ce que chaque exchange rapporte).

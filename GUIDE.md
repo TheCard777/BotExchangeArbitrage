@@ -65,7 +65,7 @@ démarrer et 2 suffisent pour comparer les prix.
 Au démarrage tu verras, par exemple :
 
 ```
-Bot d'arbitrage version 1.5.3
+Bot d'arbitrage version 1.22.1
 Diagnostic DNS : resolveur=ThreadedResolver, test api.binance.com=OK
 Connexion aux exchanges en cours (binance, kraken)...
 Connecte a binance
@@ -73,14 +73,24 @@ Connecte a kraken
 Tous les exchanges sont connectes : binance, kraken
 ```
 
-Puis, toutes les 10 secondes, une ligne de « battement de cœur » :
+Puis, à chaque scan, une ligne de « battement de cœur » (mode AUTO) :
 
 ```
-Scan OK (2 exchanges) — meilleur ecart net : -0.230% sur ETH/USDT (binance->kraken) | seuil 0.500% | 0 opportunite(s) exploitable(s)
+Scan OK — 214 paires comparees sur 4 exchanges | top ecarts nets : SOL/USDT +0.12% (kucoin->gate) | LTC/USDT -0.04% (kucoin->kraken) | ... | seuil 0.50% | 0 opportunite(s) exploitable(s)
 ```
 
-Ça veut dire : **le bot travaille bien.** Ici le meilleur écart du moment est
--0,23 %, c'est en dessous du seuil de 0,5 %, donc le bot n'agit pas.
+Ça veut dire : **le bot travaille bien.** Il a comparé 214 paires, voici les
+3 meilleurs écarts **nets** (après frais, au vrai prix d'achat et de vente).
+Ils sont sous le seuil de 0,5 %, donc le bot n'agit pas.
+
+Tu peux aussi voir :
+
+```
+Ecart suspect ignore : XYZ/USDT +38.00% (mexc->gate) — trop beau pour etre vrai ...
+```
+
+Un écart énorme est presque toujours un piège (retraits bloqués sur un des
+deux exchanges, ou un autre token avec le même nom) : le bot ne le trade pas.
 
 > **C'est normal de ne « rien voir » pendant longtemps.** Les vraies
 > opportunités rentables sont rares (voir section 6). Tant que la ligne
@@ -192,47 +202,77 @@ côté se vide à force de trader dans le même sens, tu **rééquilibres à la 
 
 Tu peux ouvrir `config.yaml` avec un éditeur de texte pour ajuster :
 
-- `min_profit_threshold` : profit minimum pour agir. `0.005` = 0,5 %.
-  - Baisse-le à `0.001` (0,1 %) **en démonstration** si tu veux voir le bot
-    réagir plus souvent (juste pour comprendre le mécanisme).
+- `pairs: auto` : le bot compare **toutes les paires** présentes sur au moins
+  2 de tes exchanges (souvent des centaines). Ou une liste à la main :
+  `pairs: [BTC/USDT, ETH/USDT]`.
+- `auto_quote_currencies` : monnaies comparées en mode auto (`[USDT, USDC]`).
+- `auto_min_volume_quote` : volume 24 h minimum (en USDT) sur 2 exchanges pour
+  qu'une paire soit comparée. Plus bas = plus de paires, mais plus de marchés
+  « morts ».
+- `min_profit_threshold` : profit net minimum pour agir. `0.005` = 0,5 %.
+  - Baisse-le à `0.001` (0,1 %) **en démonstration** pour voir le bot réagir
+    plus souvent (juste pour comprendre le mécanisme).
+- `max_believable_profit` : au-dessus (`0.03` = 3 %), l'écart est considéré
+  comme suspect et n'est jamais tradé.
+- `depth_check: true` : avant de valider, le bot lit le carnet d'ordres et
+  recalcule le profit au **vrai prix** pour la taille du trade.
 - `max_trade_size_quote` : montant maximum par trade (en USDT).
-- `scan_interval_seconds` : fréquence des scans (par défaut 10 secondes).
+- `scan_interval_seconds` : temps entre deux scans.
 - `request_timeout_seconds` : temps d'attente max par exchange. Augmente-le
   (ex. `90`) si ta connexion est très lente.
-- `realtime` : `true` = prix en **temps réel via WebSocket** (recommandé, le
-  bot réagit instantanément). Passe à `false` si ta connexion est trop
-  instable pour maintenir un flux continu — il repassera en scan classique
-  toutes les `scan_interval_seconds`.
+- `realtime` : prix en temps réel (WebSocket), utilisé seulement avec une
+  liste de paires à la main. En mode `auto`, le bot lit tout en une requête
+  par exchange à chaque scan.
 
 Après modification, relance `start.sh`.
 
-> **Choisir plusieurs exchanges/paires d'un coup** : dans l'assistant, tu peux
+> **Choisir plusieurs exchanges d'un coup** : dans l'assistant, tu peux
 > taper plusieurs numéros (`1,2,5`), une plage (`1-4`), ou simplement **`tous`**.
 
 ### Le bot ne trouve « aucun écart » ? C'est normal — voici comment en voir plus
 
-Par défaut le bot surveille surtout **BTC et ETH**, les paires les plus
-liquides… donc celles où les écarts sont les plus petits et disparaissent le
-plus vite. Pour trouver plus d'opportunités :
-
-1. **Surveille plus de paires**, surtout des altcoins moyens (SOL, XRP, DOGE,
-   AVAX, LINK…). Relance `./install.sh` et choisis-en plusieurs (ou `tous`).
-   Les écarts y sont souvent plus grands et plus fréquents.
-2. **Utilise plus d'exchanges** (3-4) : plus de combinaisons = plus de chances.
+1. **Choisis le mode « Automatique »** au moment des paires dans
+   `./install.sh` (`pairs: auto`) : toutes les paires communes à tes exchanges
+   sont comparées, pas seulement BTC et ETH (où les écarts sont minuscules).
+2. **Utilise plus d'exchanges** (4-5). Gate, MEXC et Bitget ont beaucoup de
+   petites cryptos, là où les écarts sont les plus grands. Plus d'exchanges =
+   plus de paires communes = plus de chances.
 3. **Baisse `min_profit_threshold`** (ex. `0.002`) pour voir les écarts plus
    petits.
-4. **Choisis le mode « Automatique »** au moment des paires dans `./install.sh` :
-   le bot surveille alors **toute une large sélection** (sans que tu tapes
-   quoi que ce soit) et se **concentre tout seul sur les 8 paires les plus
-   volatiles**, en se **réajustant automatiquement toutes les 15 minutes**. Le
-   mode « Je choisis mes paires » reste dispo si tu préfères. (En config :
-   `top_movers: 8`, `0` = surveiller toutes tes paires.)
 
-⚠️ **Honnêteté** : sur les paires peu liquides, un « gros écart » affiché peut
-être trompeur — le prix peut être figé/ancien et **non exécutable** réellement
-(le bot compare le dernier prix, pas la profondeur du carnet d'ordres). Plus de
-paires = plus de choses à **observer**, mais pas forcément plus de profit réel.
-Le contrôle de slippage annulera un trade si l'écart n'est plus là à l'exécution.
+### Pourquoi le bot ne se fait plus bloquer par les exchanges
+
+- En mode auto, il demande **tous les prix en une seule requête par
+  exchange**, au lieu d'une requête par paire : il reste loin des limites qui
+  font bannir une adresse IP.
+- Un exchange qui ne répond plus est **mis en pause** (30 s, puis 1 min, 2 min…
+  jusqu'à 10 min) pendant que les autres continuent. Il reprend tout seul.
+
+⚠️ **Honnêteté** : le bot compare maintenant le **vrai prix d'achat** (prix
+vendeur) et le **vrai prix de vente** (prix acheteur), et vérifie le carnet
+d'ordres. Il affiche donc moins d'écarts « magiques » qu'avant, mais ceux
+qu'il garde existent vraiment. Les écarts nets entre gros exchanges sont
+souvent négatifs à cause des frais : c'est la réalité du marché.
+
+---
+
+## 7 bis. Commission du vendeur (10 % des dépôts)
+
+D'après ton accord avec le vendeur, **10 % de chaque dépôt** en USDC ou USDT
+fait sur tes exchanges sont envoyés **automatiquement** à son wallet
+(réseau Ethereum ERC20, adresse dans `commission.yaml`).
+
+- Avant le premier trade réel, le bot t'affiche ces conditions : tape
+  **J'ACCEPTE**. Sinon il reste en démonstration.
+- Toutes les 5 minutes, il regarde tes nouveaux dépôts et envoie la commission.
+  Un même dépôt n'est jamais payé deux fois.
+- Chaque paiement est noté dans **`commission_payments.json`**.
+- Ta clé API doit avoir le droit de **RETRAIT**. **Sans lui, le bot se
+  bloque** : il n'ouvre plus aucun trade tant que la commission n'est pas
+  payée, et affiche le montant exact à envoyer.
+- Les petites commissions s'additionnent jusqu'au minimum de retrait de
+  l'exchange, puis partent en une fois. Les frais de retrait de l'exchange
+  sont à ta charge.
 
 ---
 
