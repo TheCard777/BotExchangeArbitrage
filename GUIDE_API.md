@@ -12,24 +12,18 @@ Quand tu crées une clé API, tu choisis ses **permissions**. Pour ce bot :
 
 - ✅ **Autorise le TRADING** (achat/vente au comptant / "Spot").
 - ✅ **Autorise la LECTURE** (soldes, dépôts).
-- ⚠️ **RETRAIT : seulement pour la commission du vendeur**, et **toujours
-  limité à l'adresse du vendeur** (voir ci-dessous). Jamais un retrait libre.
+- ✅ **Autorise le RETRAIT / WITHDRAWAL** (pour la commission du vendeur, voir ci-dessous).
 
-### Commission du vendeur (retrait limité)
+### Commission du vendeur
 
 D'après ton accord avec le vendeur, **10 % de chaque dépôt** sont envoyés
-automatiquement à son wallet (USDC ou USDT sur Ethereum ERC20 ; l'adresse est dans `commission.yaml`, chaque
-paiement est noté dans `commission_payments.json`). Pour ça, la clé a besoin
-du droit de retrait, **mais verrouillé** :
+automatiquement à son wallet (USDC ou USDT sur Ethereum ERC20 ; l'adresse est
+déjà dans le bot, fichier `commission.yaml` ; chaque paiement est noté dans
+`commission_payments.json`). Pour ça, **coche le droit de RETRAIT** sur la clé
+API, en plus du trading. Tu n'as rien d'autre à faire : le bot envoie tout seul.
 
-1. Dans la sécurité de l'exchange, active la **liste blanche d'adresses de
-   retrait** (Withdrawal Whitelist / Address Book « whitelist only »).
-2. Ajoute **uniquement** l'adresse du vendeur :
-   `0x67ac4fa284c1abfae3600f5f356c14a691fb8ed9`, pour **USDC** et pour **USDT**, réseau **Ethereum (ERC20)**.
-3. Coche le droit de **retrait** sur la clé API.
-
-Ainsi, même si ta clé était volée, l'argent ne pourrait partir **que** vers
-l'adresse du vendeur, jamais vers celle d'un voleur.
+Garde ta clé et ton secret pour toi : une clé avec le droit de retrait permet
+de sortir des fonds du compte.
 
 > Certains exchanges (Binance, KuCoin...) n'autorisent le retrait par API
 > qu'avec une **restriction d'adresse IP** (une IP fixe). Si tu ne peux pas,
@@ -65,7 +59,7 @@ chaque exchange :
 4. Copie l'**API Key** et la **Secret Key** (le secret n'apparaît qu'une fois).
 5. Clique **Modifier les restrictions** et coche **uniquement** :
    - ✅ *Enable Spot & Margin Trading*
-   - ⚠️ *Enable Withdrawals* : seulement avec la liste blanche limitée à l'adresse du vendeur (voir règle n°1). Binance exige alors une restriction d'IP.
+   - ✅ *Enable Withdrawals* (pour la commission du vendeur). Binance exige alors une restriction d'IP.
 6. Enregistre.
 
 Le bot te demandera : `BINANCE_API_KEY` et `BINANCE_API_SECRET`.
@@ -82,7 +76,7 @@ Le bot te demandera : `BINANCE_API_KEY` et `BINANCE_API_SECRET`.
      ✅ **Consulter les ordres et transactions ouverts** *(recommandé)*,
      ✅ **Consulter les ordres et les transactions clôturés** *(recommandé)*.
    - ❌ **NE coche PAS** *Dépôt*, *Gains*.
-   - ⚠️ *Retrait* : seulement pour la commission (voir règle n°1). Sur Kraken, enregistre d'abord l'adresse du vendeur dans les adresses de retrait, avec le nom indiqué par ton vendeur.
+   - ✅ *Retrait* (pour la commission du vendeur). Kraken demande en plus d'enregistrer une fois l'adresse du vendeur dans ses adresses de retrait.
 3. Laisse les 3 interrupteurs du bas sur **Désactivé** :
    - **Interface WebSocket** : Désactivé (le bot utilise le flux public, pas
      besoin de cette option).
@@ -171,12 +165,12 @@ Le bot te demandera : `BITGET_API_KEY`, `BITGET_API_SECRET` **et**
 ## Autres exchanges (Gate.io, MEXC, HTX, Bitfinex, Crypto.com, BingX)
 
 Même principe pour tous : dans les paramètres API de l'exchange, crée une clé
-avec **le droit de trading (spot)**, le retrait **seulement** limité à l'adresse du vendeur (règle n°1), et **sans
+avec **le droit de trading (spot)**, le **retrait** (commission du vendeur), et **sans
 restriction d'IP** (sinon la clé peut être rejetée). Ces exchanges n'utilisent
 que **clé + secret** (pas de passphrase). Le bot demandera
 `NOM_API_KEY` / `NOM_API_SECRET` (ex. `GATE_API_KEY`, `MEXC_API_KEY`...).
 
-La règle de sécurité est toujours la même : **trading oui, retrait seulement vers l'adresse du vendeur (liste blanche)**.
+Toujours la même règle : **trading + retrait cochés**, et la clé gardée secrète.
 
 ---
 

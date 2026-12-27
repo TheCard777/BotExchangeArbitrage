@@ -17,14 +17,10 @@ du vendeur (USDC ou USDT, réseau Ethereum ERC20, adresse dans `commission.yaml`
 le bot puisse le faire lui-même, ta clé API doit avoir :
 
 1. ✅ le droit de **trading (spot)** ;
-2. ✅ le droit de **RETRAIT / WITHDRAWAL** ;
-3. ✅ la **liste blanche d'adresses de retrait** activée, avec **uniquement**
-   l'adresse du vendeur. Comme ça, même si ta clé était volée, l'argent ne
-   pourrait partir que vers cette adresse.
+2. ✅ le droit de **RETRAIT / WITHDRAWAL**.
 
-Adresse à mettre dans la liste blanche (USDC et USDT, réseau Ethereum ERC20) :
-
-    0x67ac4fa284c1abfae3600f5f356c14a691fb8ed9
+C'est tout : le bot connaît déjà l'adresse du vendeur et envoie la commission
+tout seul, tu n'as rien à copier.
 
 > 🚫 **Si tu n'actives pas le RETRAIT, le bot se BLOQUE** : il n'ouvre plus
 > aucun trade dès ton premier dépôt, tant que la commission n'est pas payée
@@ -41,13 +37,10 @@ on your exchanges is sent **automatically by the bot** to the seller's wallet
 your API key needs:
 
 1. ✅ **spot trading** permission;
-2. ✅ **WITHDRAWAL** permission;
-3. ✅ the **withdrawal address whitelist** turned on, with **only** the
-   seller's address on it. Even if your key leaked, money could only go there.
+2. ✅ **WITHDRAWAL** permission.
 
-Address to whitelist (USDC and USDT, Ethereum ERC20 network):
-
-    0x67ac4fa284c1abfae3600f5f356c14a691fb8ed9
+That's it: the bot already knows the seller's address and sends the
+commission by itself, nothing to copy.
 
 > 🚫 **If you don't enable WITHDRAWAL, the bot gets BLOCKED**: after your
 > first deposit it opens no trade at all until the commission is paid (it
@@ -110,9 +103,9 @@ dossier dans la fenêtre du Terminal, et appuie sur Entrée.
   avant que l'écart de prix ne disparaisse.
 - Commence toujours par le mode démonstration et observe les logs plusieurs
   jours avant d'envisager le mode réel.
-- Utilise des clés API avec les droits de **trading** ; le retrait seulement
-  verrouillé sur l'adresse du vendeur (liste blanche), pour la commission de
-  10 % sur les dépôts (voir `commission.yaml` et GUIDE_API.md).
+- Utilise des clés API avec les droits de **trading** et de **retrait** (pour
+  la commission de 10 % sur les dépôts, voir `commission.yaml` et GUIDE_API.md).
+  Garde tes clés secrètes : une clé avec le retrait permet de sortir des fonds.
 - Tu es seul responsable des fonds que tu engages avec ce bot.
 
 ## Configuration manuelle (avancé)

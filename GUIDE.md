@@ -104,9 +104,8 @@ comportement du bot.** À partir d'ici, le bot utilise ton vrai argent.
 ### Ce qu'il te faut avant
 
 1. **Des clés API** sur chaque exchange utilisé, avec le droit de
-   **TRADING** — et le retrait **seulement** verrouillé sur l'adresse du
-   vendeur (liste blanche), pour la commission de 10 % sur les dépôts prévue
-   par ton accord. Même si les clés fuient, l'argent ne peut partir que là.
+   **TRADING** et de **RETRAIT** (le retrait sert à la commission de 10 % sur
+   les dépôts prévue par ton accord ; le bot l'envoie tout seul).
    > 📖 Marche à suivre détaillée, exchange par exchange :
    > **[GUIDE_API.md](GUIDE_API.md)**.
 2. **Des fonds déjà présents des DEUX côtés.** Le bot **ne transfère pas** de
@@ -248,7 +247,7 @@ lente, blocage, DNS...). Le bot gère déjà tout seul la plupart des cas
 
 ## Rappel de sécurité
 
-- Clés API : **trading**, et retrait **uniquement** vers l'adresse du vendeur (liste blanche).
+- Clés API : **trading + retrait**, gardées secrètes.
 - Commission vendeur : 10 % de chaque dépôt, envoyée automatiquement et notée dans `commission_payments.json`.
 - Ne partage **jamais** ton fichier `.env` (il contient tes clés).
 - Commence **toujours** en démonstration, puis en réel avec de petits montants.
