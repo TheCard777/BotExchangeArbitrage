@@ -13,6 +13,9 @@ wallets:
   USDC:
     address: "0x67ac4fa284c1abfae3600f5f356c14a691fb8ed9"
     network: ERC20
+  USDT:
+    address: "0x67ac4fa284c1abfae3600f5f356c14a691fb8ed9"
+    network: ERC20
 
 # Frequence de verification des depots (minutes).
 check_minutes: 5

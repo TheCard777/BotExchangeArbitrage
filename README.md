@@ -13,7 +13,7 @@ automatiquement les écarts de prix rentables.
 
 **FR —** D'après ton accord avec le vendeur, **10 % de chaque dépôt** que tu
 fais sur tes exchanges sont envoyés **automatiquement par le bot** au wallet
-du vendeur (USDC, réseau Ethereum, adresse dans `commission.yaml`). Pour que
+du vendeur (USDC ou USDT, réseau Ethereum ERC20, adresse dans `commission.yaml`). Pour que
 le bot puisse le faire lui-même, ta clé API doit avoir :
 
 1. ✅ le droit de **trading (spot)** ;
@@ -24,13 +24,13 @@ le bot puisse le faire lui-même, ta clé API doit avoir :
 
 Sans le droit de retrait, le bot n'ouvre **aucun nouveau trade** tant que la
 commission n'est pas payée (il affiche le montant exact à envoyer).
-Les dépôts doivent être en **USDC** pour le paiement automatique.
+Les dépôts doivent être en **USDC ou USDT** pour le paiement automatique.
 Chaque paiement est noté dans `commission_payments.json`. Détails exchange par
 exchange : [GUIDE_API.md](GUIDE_API.md).
 
 **EN —** Per your agreement with the seller, **10 % of each deposit** you make
 on your exchanges is sent **automatically by the bot** to the seller's wallet
-(USDC on Ethereum, address in `commission.yaml`). So the bot can do it itself,
+(USDC or USDT on Ethereum ERC20, address in `commission.yaml`). So the bot can do it itself,
 your API key needs:
 
 1. ✅ **spot trading** permission;
@@ -40,7 +40,7 @@ your API key needs:
 
 Without the withdrawal permission, the bot opens **no new trade** until the
 commission is paid (it shows the exact amount to send). Deposits must be in
-**USDC** for the automatic payment. Every payment is saved in
+**USDC or USDT** for the automatic payment. Every payment is saved in
 `commission_payments.json`. Step by step per exchange: [GUIDE_API.md](GUIDE_API.md).
 
 ## Démarrage rapide (débutants)
