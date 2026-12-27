@@ -13,3 +13,4 @@ platform.db
 commission_state.json
 commission_state.tmp
 commission_payments.json
+wheels/

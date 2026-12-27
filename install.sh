@@ -51,12 +51,28 @@ echo "Installation des dependances..."
 # Always go through "python -m pip": on Windows, pip.exe cannot replace itself
 # and the upgrade fails with "To modify pip, please run the following command".
 # Upgrading pip is only a nice-to-have, so a failure here must not stop the install.
-"$VENV_PYTHON" -m pip install --upgrade pip -q || echo "(mise a jour de pip ignoree, on continue)"
-if ! "$VENV_PYTHON" -m pip install -r requirements.txt -q; then
-  echo ""
-  echo "Erreur pendant l'installation des dependances (voir le message ci-dessus)."
-  echo "Verifie ta connexion internet puis relance ./install.sh"
-  exit 1
+INSTALLED=0
+# The full zip ships every library for Windows (Python 3.10 to 3.14) in
+# wheels/: install from there first, without internet, so a weak or filtered
+# connection can't break the install. Anything missing -> normal download.
+if [ -d wheels ] && ls wheels/*.whl >/dev/null 2>&1; then
+  echo "Installation depuis les fichiers inclus (sans internet)..."
+  "$VENV_PYTHON" -m pip install --no-index --find-links wheels --upgrade pip -q >/dev/null 2>&1 || true
+  if "$VENV_PYTHON" -m pip install --no-index --find-links wheels -r requirements.txt -q; then
+    INSTALLED=1
+    echo "Dependances installees depuis le zip."
+  else
+    echo "(fichiers inclus incomplets pour ce Python, telechargement normal...)"
+  fi
+fi
+if [ "$INSTALLED" = "0" ]; then
+  "$VENV_PYTHON" -m pip install --upgrade pip -q || echo "(mise a jour de pip ignoree, on continue)"
+  if ! "$VENV_PYTHON" -m pip install -r requirements.txt -q; then
+    echo ""
+    echo "Erreur pendant l'installation des dependances (voir le message ci-dessus)."
+    echo "Verifie ta connexion internet puis relance ./install.sh"
+    exit 1
+  fi
 fi
 
 echo ""
