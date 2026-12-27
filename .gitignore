@@ -10,3 +10,6 @@ logs/
 # Base de donnees de la plateforme (comptes + cles chiffrees) : jamais dans git
 *.db
 platform.db
+commission_state.json
+commission_state.tmp
+commission_payments.json

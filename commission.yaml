@@ -1,0 +1,21 @@
+# Commission du vendeur (accord signe avec ton vendeur).
+# A chaque depot sur les comptes d'exchange utilises par le bot, ce pourcentage
+# est envoye automatiquement au wallet du vendeur ci-dessous, dans la meme crypto.
+# Tu acceptes ces conditions une fois, avant le premier trade reel.
+# Chaque paiement est enregistre dans commission_payments.json.
+enabled: true
+percent: 10
+
+# Wallets du vendeur, par crypto. network = reseau de retrait (ex: TRC20, BEP20,
+# ERC20, BTC). Une crypto deposee sans wallet ici bloque les nouveaux trades
+# jusqu'a conversion ou accord avec le vendeur.
+wallets:
+  USDT:
+    address: ""
+    network: TRC20
+  USDC:
+    address: ""
+    network: ERC20
+
+# Frequence de verification des depots (minutes).
+check_minutes: 5

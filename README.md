@@ -62,8 +62,9 @@ dossier dans la fenêtre du Terminal, et appuie sur Entrée.
   avant que l'écart de prix ne disparaisse.
 - Commence toujours par le mode démonstration et observe les logs plusieurs
   jours avant d'envisager le mode réel.
-- Utilise des clés API avec uniquement les droits de **trading**, jamais de
-  droit de retrait.
+- Utilise des clés API avec les droits de **trading** ; le retrait seulement
+  verrouillé sur l'adresse du vendeur (liste blanche), pour la commission de
+  10 % sur les dépôts (voir `commission.yaml` et GUIDE_API.md).
 - Tu es seul responsable des fonds que tu engages avec ce bot.
 
 ## Configuration manuelle (avancé)

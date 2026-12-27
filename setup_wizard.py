@@ -11,6 +11,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from bot.commission import CommissionState, ensure_accepted, load_settings
 from bot.config import (
     PASSPHRASE_EXCHANGES,
     PASTE_HINT,
@@ -419,7 +420,8 @@ def choose_pairs_and_focus() -> tuple[list[str] | str, int]:
 def collect_api_keys(exchanges: list[str]) -> dict[str, tuple[str, str, str]]:
     print()
     print("Pour chaque exchange, entre une cle API avec les droits de")
-    print("TRADING uniquement (jamais de droit de retrait).")
+    print("TRADING. Le RETRAIT seulement verrouille sur l'adresse du vendeur")
+    print("(liste blanche, pour la commission de 10 %% des depots — voir GUIDE_API.md).".replace("%%", "%"))
     if _masked_input_supported():
         print("Astuce : ta saisie est INVISIBLE (rien ne s'affiche quand tu tapes),")
         print("c'est normal, c'est pour proteger ta cle. Colle ta cle, puis Entree.")
@@ -589,6 +591,12 @@ def main() -> None:
         print("     ou appuie juste sur Entree pour rester en mode demonstration.")
         confirm = ask("Ta reponse", "")
         dry_run = not is_live_confirmation(confirm)
+        if not dry_run:
+            settings = load_settings(ROOT_DIR / "commission.yaml")
+            state = CommissionState(ROOT_DIR / "commission_state.json")
+            if not ensure_accepted(settings, state, ask=input):
+                dry_run = True
+                print("Conditions non acceptees : le bot reste en mode demonstration.")
 
     write_config(dry_run, exchanges, pairs, max_trade_size_quote, top_movers)
     write_env(keys)
@@ -598,7 +606,7 @@ def main() -> None:
     print("Configuration enregistree !")
     print(f"  Mode : {'DEMONSTRATION (aucun trade reel)' if dry_run else 'REEL (argent reel engage)'}")
     print(f"  Exchanges : {', '.join(exchanges)}")
-    print(f"  Paires : {', '.join(pairs)}")
+    print(f"  Paires : {'AUTO (toutes les paires communes)' if pairs == 'auto' else ', '.join(pairs)}")
     print()
     print("Pour lancer le bot : ./start.sh")
     print("Guide complet pas a pas : ouvre le fichier GUIDE.md")

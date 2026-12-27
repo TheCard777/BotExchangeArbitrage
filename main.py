@@ -9,7 +9,8 @@ import socket
 import aiohttp
 
 from bot import __version__
-from bot.config import load_config
+from bot.commission import CommissionManager, CommissionState, ensure_accepted, load_settings
+from bot.config import ROOT_DIR, load_config
 from bot.diagnostics import AUTH, GEOBLOCK, classify_error, describe_error
 from bot.key_check import check_client_keys
 from bot.dns_fallback import install as install_dns_fallback
@@ -219,6 +220,34 @@ async def verify_api_keys(scanner: ArbitrageScanner, timeout_seconds: float = 45
         )
 
 
+def setup_commission(config, clients, root=ROOT_DIR, ask=input):
+    """Real mode: the seller commission terms must be accepted, else the bot
+    stays in demo. Returns the manager that pays it, or None."""
+    if config.dry_run:
+        return None
+    settings = load_settings(root / "commission.yaml")
+    if settings.enabled and not settings.wallets:
+        raise RuntimeError(
+            "commission.yaml : aucun wallet vendeur renseigne. Contacte ton vendeur pour une "
+            "version a jour du bot (le mode reel ne peut pas demarrer sans)."
+        )
+    state = CommissionState(root / "commission_state.json")
+    if not ensure_accepted(settings, state, ask=ask):
+        config.dry_run = True
+        logger.warning(
+            "Conditions de commission non acceptees : le bot reste en mode DEMONSTRATION "
+            "(aucun ordre reel)."
+        )
+        return None
+    if not settings.enabled:
+        return None
+    logger.info(
+        "Commission vendeur active : %g %% de chaque depot, payee automatiquement "
+        "(historique dans commission_payments.json).", settings.percent,
+    )
+    return CommissionManager(clients, settings, state)
+
+
 def _dns_self_test(host: str = "api.binance.com") -> str:
     """Resolve a known host via the OS resolver and return a short verdict, so
     the log shows whether DNS works at runtime (and which resolver is active)."""
@@ -297,6 +326,8 @@ async def run() -> None:
     if not config.dry_run:
         await verify_api_keys(scanner, timeout_seconds=config.request_timeout_seconds + 20)
 
+    commission = setup_commission(config, scanner.clients)
+
     # Top-movers mode: the full configured list is the "universe"; the bot
     # automatically focuses on the most volatile pairs from it, and re-picks
     # them periodically while running (see the loop below).
@@ -342,6 +373,7 @@ async def run() -> None:
 
     heartbeat_every = 10.0  # seconds between heartbeat log lines
     last_heartbeat = 0.0
+    last_commission_notice = -1e9
     last_movers_refresh = loop.time()
 
     try:
@@ -401,6 +433,20 @@ async def run() -> None:
                     )
                 else:
                     logger.info("Scan OK — en attente de prix exploitables depuis les exchanges...")
+
+            if commission is not None:
+                try:
+                    await commission.maybe_check()
+                except Exception:
+                    logger.exception("Verification de la commission impossible, nouvel essai plus tard")
+                if opportunities and not commission.can_trade():
+                    if now - last_commission_notice >= 60:
+                        last_commission_notice = now
+                        logger.warning(
+                            "%d opportunite(s) ignoree(s) : commission vendeur a regler d'abord (%s)",
+                            len(opportunities), commission.blocked_reason,
+                        )
+                    opportunities = []
 
             for opportunity in opportunities:
                 try:

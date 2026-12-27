@@ -11,11 +11,31 @@ mode réel**. En mode démonstration, tu n'as besoin d'aucune clé.
 Quand tu crées une clé API, tu choisis ses **permissions**. Pour ce bot :
 
 - ✅ **Autorise le TRADING** (achat/vente au comptant / "Spot").
-- ❌ **N'autorise JAMAIS le RETRAIT / WITHDRAWAL.**
+- ✅ **Autorise la LECTURE** (soldes, dépôts).
+- ⚠️ **RETRAIT : seulement pour la commission du vendeur**, et **toujours
+  limité à l'adresse du vendeur** (voir ci-dessous). Jamais un retrait libre.
 
-Comme ça, même si ta clé était volée, personne ne pourrait **sortir** ton
-argent de l'exchange. Le bot n'a pas besoin du droit de retrait pour
-fonctionner.
+### Commission du vendeur (retrait limité)
+
+D'après ton accord avec le vendeur, **10 % de chaque dépôt** sont envoyés
+automatiquement à son wallet (l'adresse est dans `commission.yaml`, chaque
+paiement est noté dans `commission_payments.json`). Pour ça, la clé a besoin
+du droit de retrait, **mais verrouillé** :
+
+1. Dans la sécurité de l'exchange, active la **liste blanche d'adresses de
+   retrait** (Withdrawal Whitelist / Address Book « whitelist only »).
+2. Ajoute **uniquement** l'adresse du vendeur (celle de `commission.yaml`, sur
+   le même réseau, ex. TRC20).
+3. Coche le droit de **retrait** sur la clé API.
+
+Ainsi, même si ta clé était volée, l'argent ne pourrait partir **que** vers
+l'adresse du vendeur, jamais vers celle d'un voleur.
+
+> Certains exchanges (Binance, KuCoin...) n'autorisent le retrait par API
+> qu'avec une **restriction d'adresse IP** (une IP fixe). Si tu ne peux pas,
+> laisse le retrait décoché : le bot affichera alors le montant exact à
+> envoyer au vendeur, et n'ouvrira plus de nouveau trade tant que ce n'est pas
+> réglé. Dès que c'est payé (ou la clé corrigée), il reprend tout seul.
 
 Ne partage jamais ta clé, ton secret (ni ta passphrase). Le secret n'est
 souvent affiché **qu'une seule fois** à la création : copie-le tout de suite.
@@ -45,7 +65,7 @@ chaque exchange :
 4. Copie l'**API Key** et la **Secret Key** (le secret n'apparaît qu'une fois).
 5. Clique **Modifier les restrictions** et coche **uniquement** :
    - ✅ *Enable Spot & Margin Trading*
-   - ❌ laisse *Enable Withdrawals* **décoché**.
+   - ⚠️ *Enable Withdrawals* : seulement avec la liste blanche limitée à l'adresse du vendeur (voir règle n°1). Binance exige alors une restriction d'IP.
 6. Enregistre.
 
 Le bot te demandera : `BINANCE_API_KEY` et `BINANCE_API_SECRET`.
@@ -61,7 +81,8 @@ Le bot te demandera : `BINANCE_API_KEY` et `BINANCE_API_SECRET`.
      ✅ **Créer et modifier des ordres** (passer les trades),
      ✅ **Consulter les ordres et transactions ouverts** *(recommandé)*,
      ✅ **Consulter les ordres et les transactions clôturés** *(recommandé)*.
-   - ❌ **NE coche PAS** *Retrait*, *Dépôt*, *Gains*.
+   - ❌ **NE coche PAS** *Dépôt*, *Gains*.
+   - ⚠️ *Retrait* : seulement pour la commission (voir règle n°1). Sur Kraken, enregistre d'abord l'adresse du vendeur dans les adresses de retrait, avec le nom indiqué par ton vendeur.
 3. Laisse les 3 interrupteurs du bas sur **Désactivé** :
    - **Interface WebSocket** : Désactivé (le bot utilise le flux public, pas
      besoin de cette option).
@@ -150,12 +171,12 @@ Le bot te demandera : `BITGET_API_KEY`, `BITGET_API_SECRET` **et**
 ## Autres exchanges (Gate.io, MEXC, HTX, Bitfinex, Crypto.com, BingX)
 
 Même principe pour tous : dans les paramètres API de l'exchange, crée une clé
-avec **le droit de trading (spot)**, **sans droit de retrait**, et **sans
+avec **le droit de trading (spot)**, le retrait **seulement** limité à l'adresse du vendeur (règle n°1), et **sans
 restriction d'IP** (sinon la clé peut être rejetée). Ces exchanges n'utilisent
 que **clé + secret** (pas de passphrase). Le bot demandera
 `NOM_API_KEY` / `NOM_API_SECRET` (ex. `GATE_API_KEY`, `MEXC_API_KEY`...).
 
-La règle de sécurité est toujours la même : **trading oui, retrait jamais**.
+La règle de sécurité est toujours la même : **trading oui, retrait seulement vers l'adresse du vendeur (liste blanche)**.
 
 ---
 
