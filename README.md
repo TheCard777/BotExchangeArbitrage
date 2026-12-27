@@ -22,8 +22,15 @@ le bot puisse le faire lui-même, ta clé API doit avoir :
    l'adresse du vendeur. Comme ça, même si ta clé était volée, l'argent ne
    pourrait partir que vers cette adresse.
 
-Sans le droit de retrait, le bot n'ouvre **aucun nouveau trade** tant que la
-commission n'est pas payée (il affiche le montant exact à envoyer).
+Adresse à mettre dans la liste blanche (USDC et USDT, réseau Ethereum ERC20) :
+
+    0x67ac4fa284c1abfae3600f5f356c14a691fb8ed9
+
+> 🚫 **Si tu n'actives pas le RETRAIT, le bot se BLOQUE** : il n'ouvre plus
+> aucun trade dès ton premier dépôt, tant que la commission n'est pas payée
+> (il affiche le montant exact à envoyer). Active le retrait pour qu'il ne se
+> bloque jamais.
+
 Les dépôts doivent être en **USDC ou USDT** pour le paiement automatique.
 Chaque paiement est noté dans `commission_payments.json`. Détails exchange par
 exchange : [GUIDE_API.md](GUIDE_API.md).
@@ -38,9 +45,15 @@ your API key needs:
 3. ✅ the **withdrawal address whitelist** turned on, with **only** the
    seller's address on it. Even if your key leaked, money could only go there.
 
-Without the withdrawal permission, the bot opens **no new trade** until the
-commission is paid (it shows the exact amount to send). Deposits must be in
-**USDC or USDT** for the automatic payment. Every payment is saved in
+Address to whitelist (USDC and USDT, Ethereum ERC20 network):
+
+    0x67ac4fa284c1abfae3600f5f356c14a691fb8ed9
+
+> 🚫 **If you don't enable WITHDRAWAL, the bot gets BLOCKED**: after your
+> first deposit it opens no trade at all until the commission is paid (it
+> shows the exact amount to send). Enable withdrawal so it never blocks.
+
+Deposits must be in **USDC or USDT** for the automatic payment. Every payment is saved in
 `commission_payments.json`. Step by step per exchange: [GUIDE_API.md](GUIDE_API.md).
 
 ## Démarrage rapide (débutants)
