@@ -156,3 +156,10 @@ def test_invisible_character_in_key_is_not_reported_as_a_network_block():
     assert category == AUTH
     assert "Ctrl+V" in message
     assert "PAS un blocage reseau" in message
+
+
+def test_diagnose_knows_every_exchange_the_wizard_offers():
+    import diagnose
+    import setup_wizard
+    offered = [eid for eid, _ in setup_wizard.SUPPORTED_EXCHANGES]
+    assert [e for e in offered if e not in diagnose.PING_ENDPOINTS] == []

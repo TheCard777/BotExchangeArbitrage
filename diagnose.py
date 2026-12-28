@@ -42,8 +42,15 @@ PING_ENDPOINTS = {
     "bybit": "https://api.bybit.com/v5/market/time",
     "kucoin": "https://api.kucoin.com/api/v1/timestamp",
     "okx": "https://www.okx.com/api/v5/public/time",
+    "bitget": "https://api.bitget.com/api/v2/public/time",
+    "gate": "https://api.gateio.ws/api/v4/spot/time",
+    "mexc": "https://api.mexc.com/api/v3/time",
+    "htx": "https://api.huobi.pro/v1/common/timestamp",
+    "bitfinex": "https://api-pub.bitfinex.com/v2/platform/status",
+    "cryptocom": "https://api.crypto.com/exchange/v1/public/get-tickers?instrument_name=BTC_USDT",
+    "bingx": "https://open-api.bingx.com/openApi/spot/v1/server/time",
 }
-DEFAULT_EXCHANGES = list(PING_ENDPOINTS)
+DEFAULT_EXCHANGES = ["binance", "kraken", "coinbase", "bybit", "kucoin", "okx"]
 # Exchanges qui marchent souvent la ou Binance est bloque.
 GEOBLOCK_ALTERNATIVES = ["kraken", "kucoin", "okx", "bybit"]
 PROBE_TIMEOUT = 20
@@ -111,7 +118,10 @@ async def test_exchange(exchange_id: str) -> dict:
             "ok": False,
             "elapsed": 0.0,
             "category": NETWORK,
-            "message": "Exchange non reconnu par le diagnostic.",
+            "message": (
+                f"'{exchange_id}' n'est pas un exchange propose par le bot. Verifie l'orthographe "
+                "dans config.yaml (ex: binance, kraken, kucoin, gate, mexc) ou relance ./install.sh."
+            ),
             "detail": "inconnu",
         }
 
