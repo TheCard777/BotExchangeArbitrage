@@ -9,6 +9,7 @@ import socket
 import aiohttp
 
 from bot import __version__
+from bot.allocation import report_allocation
 from bot.commission import CommissionManager, CommissionState, ensure_accepted, load_settings
 from bot.config import ROOT_DIR, load_config
 from bot.diagnostics import AUTH, GEOBLOCK, classify_error, describe_error
@@ -325,6 +326,10 @@ async def run() -> None:
 
     if not config.dry_run:
         await verify_api_keys(scanner, timeout_seconds=config.request_timeout_seconds + 20)
+        try:
+            await report_allocation(scanner.clients, timeout_seconds=config.request_timeout_seconds + 20)
+        except Exception as error:  # noqa: BLE001 — a display, never a reason to stop
+            logger.warning("Tableau de repartition indisponible : %s", error)
 
     commission = setup_commission(config, scanner.clients)
 

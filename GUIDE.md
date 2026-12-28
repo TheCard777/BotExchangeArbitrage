@@ -65,7 +65,7 @@ démarrer et 2 suffisent pour comparer les prix.
 Au démarrage tu verras, par exemple :
 
 ```
-Bot d'arbitrage version 1.22.1
+Bot d'arbitrage version 1.23.0
 Diagnostic DNS : resolveur=ThreadedResolver, test api.binance.com=OK
 Connexion aux exchanges en cours (binance, kraken)...
 Connecte a binance
@@ -118,10 +118,39 @@ comportement du bot.** À partir d'ici, le bot utilise ton vrai argent.
    les dépôts prévue par ton accord ; le bot l'envoie tout seul).
    > 📖 Marche à suivre détaillée, exchange par exchange :
    > **[GUIDE_API.md](GUIDE_API.md)**.
-2. **Des fonds déjà présents des DEUX côtés.** Le bot **ne transfère pas** de
-   crypto entre exchanges (trop lent). Il faut donc, par exemple :
-   - sur l'exchange où il **achète** : de l'**USDT** ;
-   - sur l'exchange où il **vend** : déjà de la **crypto** (BTC, ETH...).
+2. **De l'argent réparti sur CHAQUE exchange** : de l'USDT **et** les cryptos
+   que tu veux trader, sur chacun. Voir juste en dessous « Comment répartir ».
+
+### Comment répartir ton argent (le plus important)
+
+Tu ne peux **pas savoir à l'avance** sur quel exchange le bot va acheter ou
+vendre : ça change à chaque écart. Donc la règle est simple :
+
+> **Sur CHAQUE exchange : moitié en USDT, moitié en cryptos** (les mêmes
+> cryptos partout).
+
+**Exemple : 600 USDT, 3 exchanges (KuCoin, Gate, MEXC), cryptos BTC et ETH.**
+
+| Exchange | USDT | BTC | ETH |
+|---|---|---|---|
+| KuCoin | 100 USDT | 50 USDT de BTC | 50 USDT d'ETH |
+| Gate | 100 USDT | 50 USDT de BTC | 50 USDT d'ETH |
+| MEXC | 100 USDT | 50 USDT de BTC | 50 USDT d'ETH |
+
+Comment faire : dépose 200 USDT sur chaque exchange, puis, sur chacun, achète
+toi-même pour 50 USDT de BTC et pour 50 USDT d'ETH.
+
+- Le bot ne trade **que les cryptos que tu as**. Choisis-en **2 à 5** et mets-en
+  sur chaque exchange. En mode AUTO, s'il voit un écart sur une crypto que tu
+  n'as pas, il te le dit et passe son tour.
+- Mets `max_trade_size_quote` (montant max par trade) à **la moitié** de ce que
+  tu as d'une crypto sur un exchange (ici 25 USDT), pour qu'il puisse trader
+  plusieurs fois.
+- **Au démarrage en mode réel, le bot affiche un tableau de répartition** : ce
+  que tu as sur chaque exchange, et ce qui manque (« 0 USDT sur Gate : le bot ne
+  pourra jamais acheter sur Gate »).
+- Après plusieurs trades dans le même sens, un côté se vide : **rééquilibre à
+  la main** de temps en temps (le bot ne transfère rien tout seul).
 
 ### Les étapes
 
