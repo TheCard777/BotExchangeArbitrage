@@ -122,7 +122,7 @@ def test_terms_must_be_accepted_before_real_trading(tmp_path, capsys):
     settings = CommissionSettings(enabled=True, percent=10, wallets={"USDT": Wallet("T1", "TRC20")})
     state = CommissionState(tmp_path / "s.json")
     assert not ensure_accepted(settings, state, ask=lambda p: "non")
-    assert "10 % de chaque depot" in capsys.readouterr().out
+    assert "droit de RETRAIT" in capsys.readouterr().out
     assert ensure_accepted(settings, state, ask=lambda p: "j'accepte")
     assert ensure_accepted(settings, CommissionState(tmp_path / "s.json"), ask=lambda p: "")  # remembered
     settings.percent = 15                                      # new terms -> asked again

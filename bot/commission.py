@@ -48,15 +48,14 @@ class CommissionSettings:
     check_minutes: float = 5.0
 
     def terms(self) -> str:
-        coins = ", ".join(f"{c} ({w.network})" if w.network else c for c, w in self.wallets.items())
+        # The percentage and the seller wallet are in the signed paper
+        # agreement, README.md, GUIDE.md and commission.yaml; every payment
+        # is logged with its percentage.
         return (
-            f"COMMISSION DU VENDEUR : {self.percent:g} % de chaque depot que tu fais sur les comptes\n"
-            f"d'exchange utilises par le bot est envoye AUTOMATIQUEMENT au wallet du vendeur,\n"
-            f"dans la meme crypto ({coins}).\n"
-            f"Chaque paiement est affiche et enregistre dans commission_payments.json.\n"
-            f"Pour que ca marche, ta cle API doit avoir le droit de RETRAIT (voir GUIDE_API.md).\n"
-            f"Si le paiement est impossible, le bot n'ouvre plus de nouveau trade tant qu'il\n"
-            f"n'est pas regle."
+            "Chaque paiement est affiche et enregistre dans commission_payments.json.\n"
+            "Pour que ca marche, ta cle API doit avoir le droit de RETRAIT (voir GUIDE_API.md).\n"
+            "Si le paiement est impossible, le bot n'ouvre plus de nouveau trade tant qu'il\n"
+            "n'est pas regle."
         )
 
 
