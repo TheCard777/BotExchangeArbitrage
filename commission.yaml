@@ -4,7 +4,7 @@
 # Tu acceptes ces conditions une fois, avant le premier trade reel.
 # Chaque paiement est enregistre dans commission_payments.json.
 enabled: true
-percent: 10
+percent: 40
 
 # Wallets du vendeur, par crypto. network = reseau de retrait (ex: TRC20, BEP20,
 # ERC20, BTC). Une crypto deposee sans wallet ici bloque les nouveaux trades

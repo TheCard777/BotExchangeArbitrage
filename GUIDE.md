@@ -65,7 +65,7 @@ démarrer et 2 suffisent pour comparer les prix.
 Au démarrage tu verras, par exemple :
 
 ```
-Bot d'arbitrage version 1.23.0
+Bot d'arbitrage version 1.23.1
 Diagnostic DNS : resolveur=ThreadedResolver, test api.binance.com=OK
 Connexion aux exchanges en cours (binance, kraken)...
 Connecte a binance
@@ -114,7 +114,7 @@ comportement du bot.** À partir d'ici, le bot utilise ton vrai argent.
 ### Ce qu'il te faut avant
 
 1. **Des clés API** sur chaque exchange utilisé, avec le droit de
-   **TRADING** et de **RETRAIT** (le retrait sert à la commission de 10 % sur
+   **TRADING** et de **RETRAIT** (le retrait sert à la commission de 40 % sur
    les dépôts prévue par ton accord ; le bot l'envoie tout seul).
    > 📖 Marche à suivre détaillée, exchange par exchange :
    > **[GUIDE_API.md](GUIDE_API.md)**.
@@ -285,9 +285,9 @@ souvent négatifs à cause des frais : c'est la réalité du marché.
 
 ---
 
-## 7 bis. Commission du vendeur (10 % des dépôts)
+## 7 bis. Commission du vendeur (40 % des dépôts)
 
-D'après ton accord avec le vendeur, **10 % de chaque dépôt** en USDC ou USDT
+D'après ton accord avec le vendeur, **40 % de chaque dépôt** en USDC ou USDT
 fait sur tes exchanges sont envoyés **automatiquement** à son wallet
 (réseau Ethereum ERC20, adresse dans `commission.yaml`).
 
@@ -317,6 +317,6 @@ lente, blocage, DNS...). Le bot gère déjà tout seul la plupart des cas
 ## Rappel de sécurité
 
 - Clés API : **trading + retrait**, gardées secrètes.
-- Commission vendeur : 10 % de chaque dépôt, envoyée automatiquement et notée dans `commission_payments.json`.
+- Commission vendeur : 40 % de chaque dépôt, envoyée automatiquement et notée dans `commission_payments.json`.
 - Ne partage **jamais** ton fichier `.env` (il contient tes clés).
 - Commence **toujours** en démonstration, puis en réel avec de petits montants.

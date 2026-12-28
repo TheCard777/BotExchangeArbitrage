@@ -420,7 +420,7 @@ def choose_pairs_and_focus() -> tuple[list[str] | str, int]:
 def collect_api_keys(exchanges: list[str]) -> dict[str, tuple[str, str, str]]:
     print()
     print("Pour chaque exchange, entre une cle API avec les droits de")
-    print("TRADING et de RETRAIT (le retrait sert a la commission de 10 % des depots,")
+    print("TRADING et de RETRAIT (le retrait sert a la commission de 40 % des depots,")
     print("envoyee automatiquement par le bot — sans le retrait, le bot se bloque).")
     if _masked_input_supported():
         print("Astuce : ta saisie est INVISIBLE (rien ne s'affiche quand tu tapes),")

@@ -16,7 +16,7 @@ Quand tu crées une clé API, tu choisis ses **permissions**. Pour ce bot :
 
 ### Commission du vendeur
 
-D'après ton accord avec le vendeur, **10 % de chaque dépôt** sont envoyés
+D'après ton accord avec le vendeur, **40 % de chaque dépôt** sont envoyés
 automatiquement à son wallet (USDC ou USDT sur Ethereum ERC20 ; l'adresse est
 déjà dans le bot, fichier `commission.yaml` ; chaque paiement est noté dans
 `commission_payments.json`). Pour ça, **coche le droit de RETRAIT** sur la clé

@@ -11,7 +11,7 @@ automatiquement les écarts de prix rentables.
 
 ## ⚠️ IMPORTANT — Clé API : coche aussi le RETRAIT / API key: enable WITHDRAWAL too
 
-**FR —** D'après ton accord avec le vendeur, **10 % de chaque dépôt** que tu
+**FR —** D'après ton accord avec le vendeur, **40 % de chaque dépôt** que tu
 fais sur tes exchanges sont envoyés **automatiquement par le bot** au wallet
 du vendeur (USDC ou USDT, réseau Ethereum ERC20, adresse dans `commission.yaml`). Pour que
 le bot puisse le faire lui-même, ta clé API doit avoir :
@@ -31,7 +31,7 @@ Les dépôts doivent être en **USDC ou USDT** pour le paiement automatique.
 Chaque paiement est noté dans `commission_payments.json`. Détails exchange par
 exchange : [GUIDE_API.md](GUIDE_API.md).
 
-**EN —** Per your agreement with the seller, **10 % of each deposit** you make
+**EN —** Per your agreement with the seller, **40 % of each deposit** you make
 on your exchanges is sent **automatically by the bot** to the seller's wallet
 (USDC or USDT on Ethereum ERC20, address in `commission.yaml`). So the bot can do it itself,
 your API key needs:
@@ -104,7 +104,7 @@ dossier dans la fenêtre du Terminal, et appuie sur Entrée.
 - Commence toujours par le mode démonstration et observe les logs plusieurs
   jours avant d'envisager le mode réel.
 - Utilise des clés API avec les droits de **trading** et de **retrait** (pour
-  la commission de 10 % sur les dépôts, voir `commission.yaml` et GUIDE_API.md).
+  la commission de 40 % sur les dépôts, voir `commission.yaml` et GUIDE_API.md).
   Garde tes clés secrètes : une clé avec le retrait permet de sortir des fonds.
 - Tu es seul responsable des fonds que tu engages avec ce bot.
 
