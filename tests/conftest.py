@@ -32,6 +32,7 @@ class FakeClient:
         self._min_cost = min_cost
         self.closed = False
         self.orders: list[tuple] = []
+        self.order_calls = 0
         self.load_attempts = 0
 
     def amount_to_precision(self, symbol: str, amount: float) -> float:
@@ -67,6 +68,7 @@ class FakeClient:
         return self._balance
 
     async def create_market_order(self, symbol: str, side: str, amount: float):
+        self.order_calls += 1
         if self._order_error is not None:
             raise self._order_error
         self.orders.append((symbol, side, amount))

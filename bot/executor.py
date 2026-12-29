@@ -7,6 +7,7 @@ takes time the price gap won't survive.
 from __future__ import annotations
 
 import logging
+import time
 
 from bot.config import Config
 from bot.exchange_client import ExchangeClient
@@ -19,10 +20,64 @@ class TradeAborted(Exception):
     pass
 
 
+# Order refusals that concern the whole account on that exchange (limits,
+# rate, API trading disabled): retrying every few seconds makes it worse.
+_ACCOUNT_LIMIT_HINTS = (
+    "order limit", "too many", "rate limit", "frequency", "30035", "429",
+    "trading disabled", "api trading", "not allowed", "forbidden", "restricted",
+)
+_BALANCE_HINTS = ("insufficient", "balance", "not enough")
+EXCHANGE_PAUSE_SECONDS = 30 * 60
+PAIR_PAUSE_SECONDS = 60 * 60
+
+
+def _order_refusal(exchange_id: str, error: BaseException) -> tuple[str, str]:
+    """('exchange' | 'pair' | 'balance', plain explanation) for a refused order."""
+    text = f"{type(error).__name__}: {error}"
+    low = text.lower()
+    reply = str(error)
+    if "{" in reply:
+        reply = reply[reply.index("{"):][:200]
+    if any(h in low for h in _BALANCE_HINTS):
+        return "balance", f"{exchange_id} refuse l'ordre : solde insuffisant ({reply})."
+    if any(h in low for h in _ACCOUNT_LIMIT_HINTS):
+        return "exchange", (
+            f"{exchange_id} refuse les ordres de ton compte ({reply}). C'est une limite de "
+            f"l'exchange sur ton compte (nombre d'ordres, verification KYC, ou trading API "
+            f"desactive), pas un bug du bot. Verifie ton compte {exchange_id} (KYC, "
+            f"restrictions) ou contacte son support. Le bot n'y envoie plus d'ordre pendant "
+            f"{EXCHANGE_PAUSE_SECONDS // 60} min et continue sur les autres."
+        )
+    return "pair", (
+        f"{exchange_id} refuse l'ordre ({reply}). Cette paire est ignoree sur {exchange_id} "
+        f"pendant {PAIR_PAUSE_SECONDS // 60} min (souvent : crypto non tradable par API sur cet exchange)."
+    )
+
+
 class TradeExecutor:
-    def __init__(self, clients: dict[str, ExchangeClient], config: Config):
+    def __init__(self, clients: dict[str, ExchangeClient], config: Config, clock=time.monotonic):
         self.clients = clients
         self.config = config
+        self.clock = clock
+        self._exchange_paused: dict[str, float] = {}
+        self._pair_paused: dict[tuple[str, str], float] = {}
+
+    def _paused(self, opportunity: Opportunity) -> bool:
+        now = self.clock()
+        for ex in (opportunity.buy_exchange, opportunity.sell_exchange):
+            if self._exchange_paused.get(ex, 0) > now:
+                return True
+            if self._pair_paused.get((opportunity.pair, ex), 0) > now:
+                return True
+        return False
+
+    def _remember_refusal(self, exchange_id: str, pair: str, error: BaseException) -> str:
+        kind, message = _order_refusal(exchange_id, error)
+        if kind == "exchange":
+            self._exchange_paused[exchange_id] = self.clock() + EXCHANGE_PAUSE_SECONDS
+        elif kind == "pair":
+            self._pair_paused[(pair, exchange_id)] = self.clock() + PAIR_PAUSE_SECONDS
+        return message
 
     async def execute(self, opportunity: Opportunity) -> None:
         if self.config.dry_run:
@@ -35,6 +90,10 @@ class TradeExecutor:
                 opportunity.sell_price,
                 opportunity.net_profit_fraction * 100,
             )
+            return
+
+        if self._paused(opportunity):
+            # Refused a moment ago: don't hammer the exchange with the same order.
             return
 
         base, quote = opportunity.pair.split("/")
@@ -63,15 +122,24 @@ class TradeExecutor:
             quote,
         )
 
-        buy_order = await buy_client.create_market_order(opportunity.pair, "buy", amount)
+        try:
+            buy_order = await buy_client.create_market_order(opportunity.pair, "buy", amount)
+        except Exception as error:  # noqa: BLE001 — nothing was bought, nothing at risk
+            raise TradeAborted(
+                f"Achat {opportunity.pair} sur {opportunity.buy_exchange} refuse — "
+                + self._remember_refusal(opportunity.buy_exchange, opportunity.pair, error)
+            ) from None
         try:
             sell_order = await sell_client.create_market_order(opportunity.pair, "sell", amount)
-        except Exception:
-            logger.exception(
-                "Sell leg failed after buy filled on %s — manual intervention required, position is unhedged",
-                opportunity.buy_exchange,
+        except Exception as error:  # noqa: BLE001
+            message = self._remember_refusal(opportunity.sell_exchange, opportunity.pair, error)
+            logger.error(
+                "ATTENTION : achat de %s %s fait sur %s, mais la vente sur %s a ete refusee — %s "
+                "Tu detiens maintenant ce %s sur %s : vends-le a la main si besoin.",
+                amount, base, opportunity.buy_exchange, opportunity.sell_exchange, message,
+                base, opportunity.buy_exchange,
             )
-            raise
+            raise TradeAborted(f"Vente {opportunity.pair} sur {opportunity.sell_exchange} refusee apres l'achat.") from None
 
         logger.info("Buy order: %s", buy_order.get("id"))
         logger.info("Sell order: %s", sell_order.get("id"))

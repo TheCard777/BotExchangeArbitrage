@@ -168,7 +168,44 @@ async def test_sell_leg_failure_propagates_after_buy():
         order_error=RuntimeError("exchange rejected order"),
     )
     executor = TradeExecutor({"a": buy, "b": sell}, make_config(max_trade_size_quote=50.0))
-    with pytest.raises(RuntimeError, match="exchange rejected order"):
+    with pytest.raises(TradeAborted, match="refusee apres l'achat"):
         await executor.execute(make_opportunity())
     # Buy leg did fill before the sell leg blew up — the warning path.
     assert buy.orders == [("BTC/USDT", "buy", 0.5)]
+
+
+def _funded(order_error=None, buy_error=None):
+    buy = FakeClient("a", prices={"BTC/USDT": 100.0}, balance={"USDT": {"free": 1000.0}},
+                     order_error=buy_error)
+    sell = FakeClient("b", prices={"BTC/USDT": 105.0}, balance={"BTC": {"free": 10.0}},
+                      order_error=order_error)
+    return buy, sell
+
+
+async def test_mexc_order_limit_pauses_the_exchange_instead_of_hammering_it():
+    clock = [0.0]
+    error = RuntimeError('mexc {"msg":"You have triggered the order limit, please contact us","code":30035}')
+    buy, sell = _funded(buy_error=error)
+    executor = TradeExecutor({"a": buy, "b": sell}, make_config(max_trade_size_quote=50.0),
+                             clock=lambda: clock[0])
+    with pytest.raises(TradeAborted, match="limite de l'exchange sur ton compte"):
+        await executor.execute(make_opportunity())
+    attempts = buy.order_calls
+    for _ in range(5):                       # next scans: no new order sent to "a"
+        await executor.execute(make_opportunity())
+    assert buy.order_calls == attempts
+    clock[0] += 31 * 60                      # after the pause it tries again
+    with pytest.raises(TradeAborted):
+        await executor.execute(make_opportunity())
+    assert buy.order_calls == attempts + 1
+
+
+async def test_pair_refused_by_one_exchange_is_skipped_for_an_hour():
+    clock = [0.0]
+    buy, sell = _funded(buy_error=RuntimeError("symbol not support api"))
+    executor = TradeExecutor({"a": buy, "b": sell}, make_config(max_trade_size_quote=50.0),
+                             clock=lambda: clock[0])
+    with pytest.raises(TradeAborted, match="paire est ignoree"):
+        await executor.execute(make_opportunity())
+    await executor.execute(make_opportunity())
+    assert buy.order_calls == 1
