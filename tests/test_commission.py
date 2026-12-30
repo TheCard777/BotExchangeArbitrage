@@ -180,7 +180,7 @@ async def test_existing_balance_is_taken_once_after_showing_the_amounts(tmp_path
     assert state.owed == {}
     assert await take_existing_balance(clients, settings, state, ask=lambda p: "J'ACCEPTE")
     assert state.owed == {"kucoin:USDT": 200.0, "gate:USDT": 80.0}      # (300-100) x 40 %
-    assert "200 USDT envoyes au vendeur" in capsys.readouterr().out
+    assert "200 USDT vendeur" in capsys.readouterr().out
     assert await take_existing_balance(clients, settings, state, ask=lambda p: 1 / 0)  # only once
     assert state.owed == {"kucoin:USDT": 200.0, "gate:USDT": 80.0}
 
