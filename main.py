@@ -248,7 +248,7 @@ async def setup_commission(config, clients, root=ROOT_DIR, ask=input):
         logger.warning("Commission sur le solde existant non acceptee : le bot reste en mode DEMONSTRATION.")
         return None
     logger.info(
-        "Commission vendeur active : %g %% de chaque depot, payee automatiquement "
+        "Com seller active : %g %% de chaque depot, payee automatiquement "
         "(historique dans commission_payments.json).", settings.percent,
     )
     return CommissionManager(clients, settings, state)
@@ -453,7 +453,7 @@ async def run() -> None:
                     if now - last_commission_notice >= 60:
                         last_commission_notice = now
                         logger.warning(
-                            "%d opportunite(s) ignoree(s) : commission vendeur a regler d'abord (%s)",
+                            "%d opportunite(s) ignoree(s) : com seller a regler d'abord (%s)",
                             len(opportunities), commission.blocked_reason,
                         )
                     opportunities = []

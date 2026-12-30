@@ -170,7 +170,7 @@ async def take_existing_balance(clients: dict, settings: CommissionSettings, sta
         return False
     for key, share in shares.items():
         state.owed[key] = state.owed.get(key, 0.0) + share
-        logger.info("Commission vendeur sur solde existant : %g %s sur %s", share, key.split(":")[1], key.split(":")[0])
+        logger.info("Com seller sur solde existant : %g %s sur %s", share, key.split(":")[1], key.split(":")[0])
     state.balance_done = True
     state.save()
     return True
@@ -204,7 +204,7 @@ class CommissionManager:
         self.blocked_reason = "; ".join(problems) or None
         if self.blocked_reason:
             logger.error(
-                "Commission vendeur non payee — aucun nouveau trade tant qu'elle n'est pas reglee : %s",
+                "Com seller non payee — aucun nouveau trade tant qu'elle n'est pas reglee : %s",
                 self.blocked_reason,
             )
 
@@ -239,7 +239,7 @@ class CommissionManager:
             owed_key = f"{exchange_id}:{code}"
             self.state.owed[owed_key] = self.state.owed.get(owed_key, 0.0) + fee
             logger.info(
-                "Depot detecte sur %s : %g %s -> commission vendeur %g %% = %g %s",
+                "Depot detecte sur %s : %g %s -> com seller %g %% = %g %s",
                 exchange_id, d["amount"], code, self.settings.percent, fee, code,
             )
 
@@ -292,7 +292,7 @@ class CommissionManager:
             self.state.handled.setdefault("_payments", {"list": []})["list"].append(record)
             self._write_report()
             logger.info(
-                "Commission vendeur payee automatiquement : %g %s depuis %s vers %s (retrait %s)",
+                "Com seller payee automatiquement : %g %s depuis %s vers %s (retrait %s)",
                 send, code, exchange_id, wallet.address, record["withdraw_id"],
             )
         return problems

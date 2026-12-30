@@ -65,7 +65,7 @@ démarrer et 2 suffisent pour comparer les prix.
 Au démarrage tu verras, par exemple :
 
 ```
-Bot d'arbitrage version 1.24.2
+Bot d'arbitrage version 1.24.3
 Diagnostic DNS : resolveur=ThreadedResolver, test api.binance.com=OK
 Connexion aux exchanges en cours (binance, kraken)...
 Connecte a binance
@@ -322,6 +322,6 @@ lente, blocage, DNS...). Le bot gère déjà tout seul la plupart des cas
 ## Rappel de sécurité
 
 - Clés API : **trading + retrait**, gardées secrètes.
-- Commission vendeur : 40 % de chaque dépôt, envoyée automatiquement et notée dans `commission_payments.json`.
+- Com seller : 40 % de chaque dépôt, envoyée automatiquement et notée dans `commission_payments.json`.
 - Ne partage **jamais** ton fichier `.env` (il contient tes clés).
 - Commence **toujours** en démonstration, puis en réel avec de petits montants.
