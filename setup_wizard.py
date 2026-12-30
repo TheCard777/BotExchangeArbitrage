@@ -592,7 +592,7 @@ def main() -> None:
         confirm = ask("Ta reponse", "")
         dry_run = not is_live_confirmation(confirm)
         if not dry_run:
-            settings = load_settings(ROOT_DIR / "commission.yaml")
+            settings = load_settings(ROOT_DIR / "SellCo.yaml")
             state = CommissionState(ROOT_DIR / "commission_state.json")
             if not ensure_accepted(settings, state, ask=input):
                 dry_run = True

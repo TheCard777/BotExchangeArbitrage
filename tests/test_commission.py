@@ -130,7 +130,7 @@ def test_terms_must_be_accepted_before_real_trading(tmp_path, capsys):
 
 
 def test_settings_file(tmp_path):
-    path = tmp_path / "commission.yaml"
+    path = tmp_path / "SellCo.yaml"
     path.write_text("percent: 10\nwallets:\n  USDT: {address: TAbc, network: TRC20}\n  BTC: {address: ''}\n")
     s = load_settings(path)
     assert s.enabled and list(s.wallets) == ["USDT"]
@@ -143,14 +143,14 @@ def test_settings_file(tmp_path):
 async def test_real_mode_start_requires_acceptance_and_a_seller_wallet(tmp_path):
     from types import SimpleNamespace
     import main
-    (tmp_path / "commission.yaml").write_text("percent: 10\nwallets:\n  USDT: {address: TAbc, network: TRC20}\n")
+    (tmp_path / "SellCo.yaml").write_text("percent: 10\nwallets:\n  USDT: {address: TAbc, network: TRC20}\n")
     config = SimpleNamespace(dry_run=False)
     assert await main.setup_commission(config, {}, root=tmp_path, ask=lambda p: "non") is None
     assert config.dry_run is True                                  # refused -> demo
     config = SimpleNamespace(dry_run=False)
     manager = await main.setup_commission(config, {}, root=tmp_path, ask=lambda p: "J'ACCEPTE")
     assert manager is not None and config.dry_run is False
-    (tmp_path / "commission.yaml").write_text("percent: 10\nwallets: {}\n")
+    (tmp_path / "SellCo.yaml").write_text("percent: 10\nwallets: {}\n")
     with pytest.raises(RuntimeError, match="wallet vendeur"):
         await main.setup_commission(SimpleNamespace(dry_run=False), {}, root=tmp_path)
     assert await main.setup_commission(SimpleNamespace(dry_run=True), {}, root=tmp_path) is None
@@ -194,6 +194,6 @@ async def test_existing_balance_is_off_by_default(tmp_path):
 
 
 def load_settings_from(tmp_path, text):
-    path = tmp_path / "commission.yaml"
+    path = tmp_path / "SellCo.yaml"
     path.write_text(text)
     return load_settings(path)

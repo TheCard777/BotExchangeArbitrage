@@ -65,7 +65,7 @@ démarrer et 2 suffisent pour comparer les prix.
 Au démarrage tu verras, par exemple :
 
 ```
-Bot d'arbitrage version 1.25.0
+Bot d'arbitrage version 1.25.1
 Diagnostic DNS : resolveur=ThreadedResolver, test api.binance.com=OK
 Connexion aux exchanges en cours (binance, kraken)...
 Connecte a binance
@@ -294,7 +294,7 @@ dépôts déjà commissionnés ne sont pas comptés deux fois.
 
 D'après ton accord avec le vendeur, **40 % de chaque dépôt** en USDT, USDC, ETH, BTC, BNB ou SOL
 fait sur tes exchanges sont envoyés **automatiquement** à son wallet
-(réseau Ethereum ERC20, adresse dans `commission.yaml`).
+(réseau Ethereum ERC20, adresse dans `SellCo.yaml`).
 
 - Avant le premier trade réel, le bot t'affiche ces conditions : tape
   **J'ACCEPTE**. Sinon il reste en démonstration.

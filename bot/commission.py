@@ -9,7 +9,7 @@ How it works (real mode only):
 2. Every few minutes the bot reads the deposits made since that acceptance
    (API key with read rights, which trading keys already have).
 3. For each new completed deposit it withdraws the commission to the seller
-   wallet written in commission.yaml, in the same currency, and logs it.
+   wallet written in SellCo.yaml, in the same currency, and logs it.
    Every payment is saved in commission_payments.json, readable by the buyer.
 4. If the payment can't be sent (key without withdrawal right, IP not on the
    exchange's list, currency not configured...), the bot opens no new trade
@@ -51,7 +51,7 @@ class CommissionSettings:
 
     def terms(self) -> str:
         # The percentage and the seller wallet are in the signed paper
-        # agreement, README.md, GUIDE.md and commission.yaml; every payment
+        # agreement, README.md, GUIDE.md and SellCo.yaml; every payment
         # is logged with its percentage.
         return (
             "Chaque paiement est affiche et enregistre dans commission_payments.json.\n"
@@ -74,7 +74,7 @@ def load_settings(path: Path) -> CommissionSettings:
             )
     percent = float(raw.get("percent", 10))
     if not 0 <= percent <= 50:
-        raise ValueError("commission.yaml : 'percent' doit etre entre 0 et 50.")
+        raise ValueError("SellCo.yaml : 'percent' doit etre entre 0 et 50.")
     return CommissionSettings(
         enabled=bool(raw.get("enabled", True)) and percent > 0,
         percent=percent, wallets=wallets,

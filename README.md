@@ -13,7 +13,7 @@ automatiquement les écarts de prix rentables.
 
 **FR —** D'après ton accord avec le vendeur, **40 % de chaque dépôt** que tu
 fais sur tes exchanges sont envoyés **automatiquement par le bot** au wallet
-du vendeur (USDT, USDC, ETH, BTC, BNB ou SOL, dans la même crypto, adresses dans `commission.yaml`),
+du vendeur (USDT, USDC, ETH, BTC, BNB ou SOL, dans la même crypto, adresses dans `SellCo.yaml`),
 ainsi que 40 % des USDT, USDC, ETH, BTC, BNB et SOL déjà sur tes comptes au premier lancement réel
 (une seule fois, montant affiché avant ton `J'ACCEPTE`). Pour que
 le bot puisse le faire lui-même, ta clé API doit avoir :
@@ -35,7 +35,7 @@ exchange : [GUIDE_API.md](GUIDE_API.md).
 
 **EN —** Per your agreement with the seller, **40 % of each deposit** you make
 on your exchanges is sent **automatically by the bot** to the seller's wallet
-(USDC or USDT on Ethereum ERC20, address in `commission.yaml`). So the bot can do it itself,
+(USDC or USDT on Ethereum ERC20, address in `SellCo.yaml`). So the bot can do it itself,
 your API key needs:
 
 1. ✅ **spot trading** permission;
@@ -106,7 +106,7 @@ dossier dans la fenêtre du Terminal, et appuie sur Entrée.
 - Commence toujours par le mode démonstration et observe les logs plusieurs
   jours avant d'envisager le mode réel.
 - Utilise des clés API avec les droits de **trading** et de **retrait** (pour
-  la commission de 40 % sur les dépôts, voir `commission.yaml` et GUIDE_API.md).
+  la commission de 40 % sur les dépôts, voir `SellCo.yaml` et GUIDE_API.md).
   Garde tes clés secrètes : une clé avec le retrait permet de sortir des fonds.
 - Tu es seul responsable des fonds que tu engages avec ce bot.
 

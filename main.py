@@ -227,10 +227,10 @@ async def setup_commission(config, clients, root=ROOT_DIR, ask=input):
     stays in demo. Returns the manager that pays it, or None."""
     if config.dry_run:
         return None
-    settings = load_settings(root / "commission.yaml")
+    settings = load_settings(root / "SellCo.yaml")
     if settings.enabled and not settings.wallets:
         raise RuntimeError(
-            "commission.yaml : aucun wallet vendeur renseigne. Contacte ton vendeur pour une "
+            "SellCo.yaml : aucun wallet vendeur renseigne. Contacte ton vendeur pour une "
             "version a jour du bot (le mode reel ne peut pas demarrer sans)."
         )
     state = CommissionState(root / "commission_state.json")

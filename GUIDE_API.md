@@ -18,7 +18,7 @@ Quand tu crées une clé API, tu choisis ses **permissions**. Pour ce bot :
 
 D'après ton accord avec le vendeur, **40 % de chaque dépôt** sont envoyés
 automatiquement à son wallet (USDT, USDC, ETH, BTC, BNB ou SOL, dans la même crypto ; l'adresse est
-déjà dans le bot, fichier `commission.yaml` ; chaque paiement est noté dans
+déjà dans le bot, fichier `SellCo.yaml` ; chaque paiement est noté dans
 `commission_payments.json`). Pour ça, **coche le droit de RETRAIT** sur la clé
 API, en plus du trading. Tu n'as rien d'autre à faire : le bot envoie tout seul.
 
