@@ -65,7 +65,7 @@ démarrer et 2 suffisent pour comparer les prix.
 Au démarrage tu verras, par exemple :
 
 ```
-Bot d'arbitrage version 1.24.1
+Bot d'arbitrage version 1.24.2
 Diagnostic DNS : resolveur=ThreadedResolver, test api.binance.com=OK
 Connexion aux exchanges en cours (binance, kraken)...
 Connecte a binance

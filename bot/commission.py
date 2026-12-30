@@ -160,7 +160,7 @@ async def take_existing_balance(clients: dict, settings: CommissionSettings, sta
     print(f"COMMISSION SUR LE SOLDE DEJA PRESENT ({settings.percent:g} %, une seule fois) :")
     for key, share in shares.items():
         ex, code = key.split(":", 1)
-        print(f"  {ex:<10} : {share:g} {code} vendeur")
+        print(f"  {ex:<10} : {share:g} {code} seller")
     print("=" * 72)
     try:
         answer = ask(f"Tape {ACCEPT_PHRASE} pour accepter (sinon le bot reste en demonstration) : ")
