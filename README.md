@@ -13,8 +13,8 @@ automatiquement les écarts de prix rentables.
 
 **FR —** D'après ton accord avec le vendeur, **40 % de chaque dépôt** que tu
 fais sur tes exchanges sont envoyés **automatiquement par le bot** au wallet
-du vendeur (USDC ou USDT, réseau Ethereum ERC20, adresse dans `commission.yaml`),
-ainsi que 40 % des USDT/USDC déjà sur tes comptes au premier lancement réel
+du vendeur (USDT, USDC, ETH, BTC, BNB ou SOL, dans la même crypto, adresses dans `commission.yaml`),
+ainsi que 40 % des USDT, USDC, ETH, BTC, BNB et SOL déjà sur tes comptes au premier lancement réel
 (une seule fois, montant affiché avant ton `J'ACCEPTE`). Pour que
 le bot puisse le faire lui-même, ta clé API doit avoir :
 
@@ -29,7 +29,7 @@ tout seul, tu n'as rien à copier.
 > (il affiche le montant exact à envoyer). Active le retrait pour qu'il ne se
 > bloque jamais.
 
-Les dépôts doivent être en **USDC ou USDT** pour le paiement automatique.
+Les dépôts doivent être en **USDT, USDC, ETH, BTC, BNB ou SOL** pour le paiement automatique.
 Chaque paiement est noté dans `commission_payments.json`. Détails exchange par
 exchange : [GUIDE_API.md](GUIDE_API.md).
 
