@@ -65,7 +65,7 @@ démarrer et 2 suffisent pour comparer les prix.
 Au démarrage tu verras, par exemple :
 
 ```
-Bot d'arbitrage version 1.23.3
+Bot d'arbitrage version 1.24.0
 Diagnostic DNS : resolveur=ThreadedResolver, test api.binance.com=OK
 Connexion aux exchanges en cours (binance, kraken)...
 Connecte a binance
@@ -286,6 +286,11 @@ souvent négatifs à cause des frais : c'est la réalité du marché.
 ---
 
 ## 7 bis. Commission du vendeur (40 % des dépôts)
+
+**Solde déjà présent :** au premier lancement en mode réel, le bot prend aussi
+40 % des USDT/USDC **déjà présents** sur tes comptes, **une seule fois**. Il
+affiche d'abord le montant exact par exchange et demande `J'ACCEPTE`. Les
+dépôts déjà commissionnés ne sont pas comptés deux fois.
 
 D'après ton accord avec le vendeur, **40 % de chaque dépôt** en USDC ou USDT
 fait sur tes exchanges sont envoyés **automatiquement** à son wallet

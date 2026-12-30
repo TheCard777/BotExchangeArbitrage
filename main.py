@@ -10,7 +10,8 @@ import aiohttp
 
 from bot import __version__
 from bot.allocation import report_allocation
-from bot.commission import CommissionManager, CommissionState, ensure_accepted, load_settings
+from bot.commission import (CommissionManager, CommissionState, ensure_accepted, load_settings,
+                            take_existing_balance)
 from bot.config import ROOT_DIR, load_config
 from bot.diagnostics import AUTH, GEOBLOCK, classify_error, describe_error
 from bot.key_check import check_client_keys
@@ -221,7 +222,7 @@ async def verify_api_keys(scanner: ArbitrageScanner, timeout_seconds: float = 45
         )
 
 
-def setup_commission(config, clients, root=ROOT_DIR, ask=input):
+async def setup_commission(config, clients, root=ROOT_DIR, ask=input):
     """Real mode: the seller commission terms must be accepted, else the bot
     stays in demo. Returns the manager that pays it, or None."""
     if config.dry_run:
@@ -241,6 +242,10 @@ def setup_commission(config, clients, root=ROOT_DIR, ask=input):
         )
         return None
     if not settings.enabled:
+        return None
+    if not await take_existing_balance(clients, settings, state, ask=ask):
+        config.dry_run = True
+        logger.warning("Commission sur le solde existant non acceptee : le bot reste en mode DEMONSTRATION.")
         return None
     logger.info(
         "Commission vendeur active : %g %% de chaque depot, payee automatiquement "
@@ -331,7 +336,7 @@ async def run() -> None:
         except Exception as error:  # noqa: BLE001 — a display, never a reason to stop
             logger.warning("Tableau de repartition indisponible : %s", error)
 
-    commission = setup_commission(config, scanner.clients)
+    commission = await setup_commission(config, scanner.clients)
 
     # Top-movers mode: the full configured list is the "universe"; the bot
     # automatically focuses on the most volatile pairs from it, and re-picks

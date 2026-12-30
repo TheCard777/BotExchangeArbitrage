@@ -19,6 +19,7 @@ Nothing is hidden: the percentage, the wallet and every payment are shown.
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import time
@@ -45,6 +46,7 @@ class CommissionSettings:
     enabled: bool
     percent: float
     wallets: dict[str, Wallet]       # currency code -> seller wallet
+    include_existing_balance: bool = False
     check_minutes: float = 5.0
 
     def terms(self) -> str:
@@ -76,6 +78,7 @@ def load_settings(path: Path) -> CommissionSettings:
     return CommissionSettings(
         enabled=bool(raw.get("enabled", True)) and percent > 0,
         percent=percent, wallets=wallets,
+        include_existing_balance=bool(raw.get("include_existing_balance", False)),
         check_minutes=float(raw.get("check_minutes", 5)),
     )
 
@@ -90,12 +93,13 @@ class CommissionState:
         self.accepted_percent: float | None = data.get("accepted_percent")
         self.handled: dict[str, dict] = data.get("handled", {})   # deposit key -> record
         self.owed: dict[str, float] = data.get("owed", {})         # "exchange:COIN" -> amount
+        self.balance_done: bool = bool(data.get("balance_done", False))
 
     def save(self) -> None:
         tmp = self.path.with_suffix(".tmp")
         tmp.write_text(json.dumps({
             "accepted_at": self.accepted_at, "accepted_percent": self.accepted_percent,
-            "handled": self.handled, "owed": self.owed,
+            "handled": self.handled, "owed": self.owed, "balance_done": self.balance_done,
         }, indent=2))
         tmp.replace(self.path)
 
@@ -119,6 +123,55 @@ def ensure_accepted(settings: CommissionSettings, state: CommissionState, ask=in
         return False
     state.accepted_at = int(time.time() * 1000)
     state.accepted_percent = settings.percent
+    state.save()
+    return True
+
+
+async def take_existing_balance(clients: dict, settings: CommissionSettings, state: CommissionState,
+                                ask=input, timeout_seconds: float = 45) -> bool:
+    """Optional (include_existing_balance: true): the percentage also applies,
+    once, to the USDT/USDC already on the accounts. The exact amounts are shown
+    and must be accepted. Returns False if refused (the bot then stays in demo)."""
+    if not (settings.enabled and settings.include_existing_balance) or state.balance_done:
+        return True
+    already = {}  # deposits already commissioned are part of the balance: not twice
+    for record in state.handled.values():
+        key = f"{record.get('exchange')}:{record.get('currency')}"
+        already[key] = already.get(key, 0.0) + float(record.get("deposit") or 0)
+    shares = {}
+    for exchange_id, client in clients.items():
+        try:
+            balance = await asyncio.wait_for(client.exchange.fetch_balance(), timeout=timeout_seconds)
+        except Exception as error:  # noqa: BLE001
+            raise RuntimeError(f"Solde {exchange_id} illisible pour la commission : {error}") from None
+        free = (balance or {}).get("free") or {}
+        for code in settings.wallets:
+            key = f"{exchange_id}:{code}"
+            base = max(0.0, float(free.get(code) or 0) - already.get(key, 0.0))
+            share = round(base * settings.percent / 100, 6)
+            if share > 0:
+                shares[key] = share
+    if not shares:
+        state.balance_done = True
+        state.save()
+        return True
+    print()
+    print("=" * 72)
+    print(f"COMMISSION SUR LE SOLDE DEJA PRESENT ({settings.percent:g} %, une seule fois) :")
+    for key, share in shares.items():
+        ex, code = key.split(":", 1)
+        print(f"  {ex:<10} : {share:g} {code} envoyes au vendeur")
+    print("=" * 72)
+    try:
+        answer = ask(f"Tape {ACCEPT_PHRASE} pour accepter (sinon le bot reste en demonstration) : ")
+    except EOFError:
+        return False
+    if answer.strip().strip("'\"").upper().replace("’", "'") != ACCEPT_PHRASE:
+        return False
+    for key, share in shares.items():
+        state.owed[key] = state.owed.get(key, 0.0) + share
+        logger.info("Commission vendeur sur solde existant : %g %s sur %s", share, key.split(":")[1], key.split(":")[0])
+    state.balance_done = True
     state.save()
     return True
 

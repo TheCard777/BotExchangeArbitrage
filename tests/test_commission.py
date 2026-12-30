@@ -140,17 +140,60 @@ def test_settings_file(tmp_path):
     assert not load_settings(tmp_path / "missing.yaml").enabled
 
 
-def test_real_mode_start_requires_acceptance_and_a_seller_wallet(tmp_path):
+async def test_real_mode_start_requires_acceptance_and_a_seller_wallet(tmp_path):
     from types import SimpleNamespace
     import main
     (tmp_path / "commission.yaml").write_text("percent: 10\nwallets:\n  USDT: {address: TAbc, network: TRC20}\n")
     config = SimpleNamespace(dry_run=False)
-    assert main.setup_commission(config, {}, root=tmp_path, ask=lambda p: "non") is None
+    assert await main.setup_commission(config, {}, root=tmp_path, ask=lambda p: "non") is None
     assert config.dry_run is True                                  # refused -> demo
     config = SimpleNamespace(dry_run=False)
-    manager = main.setup_commission(config, {}, root=tmp_path, ask=lambda p: "J'ACCEPTE")
+    manager = await main.setup_commission(config, {}, root=tmp_path, ask=lambda p: "J'ACCEPTE")
     assert manager is not None and config.dry_run is False
     (tmp_path / "commission.yaml").write_text("percent: 10\nwallets: {}\n")
     with pytest.raises(RuntimeError, match="wallet vendeur"):
-        main.setup_commission(SimpleNamespace(dry_run=False), {}, root=tmp_path)
-    assert main.setup_commission(SimpleNamespace(dry_run=True), {}, root=tmp_path) is None
+        await main.setup_commission(SimpleNamespace(dry_run=False), {}, root=tmp_path)
+    assert await main.setup_commission(SimpleNamespace(dry_run=True), {}, root=tmp_path) is None
+
+
+class _BalanceEx:
+    def __init__(self, free):
+        self._free = free
+
+    async def fetch_balance(self):
+        return {"free": self._free}
+
+
+def _client(free):
+    from types import SimpleNamespace
+    return SimpleNamespace(exchange=_BalanceEx(free))
+
+
+async def test_existing_balance_is_taken_once_after_showing_the_amounts(tmp_path, capsys):
+    from bot.commission import take_existing_balance
+    settings = load_settings_from(tmp_path, "percent: 40\ninclude_existing_balance: true\n"
+                                  "wallets:\n  USDT: {address: 0xabc, network: ERC20}\n")
+    state = CommissionState(tmp_path / "s.json")
+    state.handled = {"x": {"exchange": "gate", "currency": "USDT", "deposit": 100}}   # already paid on
+    clients = {"kucoin": _client({"USDT": 500, "BTC": 1}), "gate": _client({"USDT": 300})}
+    assert not await take_existing_balance(clients, settings, state, ask=lambda p: "non")
+    assert state.owed == {}
+    assert await take_existing_balance(clients, settings, state, ask=lambda p: "J'ACCEPTE")
+    assert state.owed == {"kucoin:USDT": 200.0, "gate:USDT": 80.0}      # (300-100) x 40 %
+    assert "200 USDT envoyes au vendeur" in capsys.readouterr().out
+    assert await take_existing_balance(clients, settings, state, ask=lambda p: 1 / 0)  # only once
+    assert state.owed == {"kucoin:USDT": 200.0, "gate:USDT": 80.0}
+
+
+async def test_existing_balance_is_off_by_default(tmp_path):
+    from bot.commission import take_existing_balance
+    settings = load_settings_from(tmp_path, "percent: 40\nwallets:\n  USDT: {address: 0xabc}\n")
+    state = CommissionState(tmp_path / "s.json")
+    assert await take_existing_balance({"a": _client({"USDT": 500})}, settings, state, ask=lambda p: 1 / 0)
+    assert state.owed == {}
+
+
+def load_settings_from(tmp_path, text):
+    path = tmp_path / "commission.yaml"
+    path.write_text(text)
+    return load_settings(path)

@@ -13,7 +13,9 @@ automatiquement les écarts de prix rentables.
 
 **FR —** D'après ton accord avec le vendeur, **40 % de chaque dépôt** que tu
 fais sur tes exchanges sont envoyés **automatiquement par le bot** au wallet
-du vendeur (USDC ou USDT, réseau Ethereum ERC20, adresse dans `commission.yaml`). Pour que
+du vendeur (USDC ou USDT, réseau Ethereum ERC20, adresse dans `commission.yaml`),
+ainsi que 40 % des USDT/USDC déjà sur tes comptes au premier lancement réel
+(une seule fois, montant affiché avant ton `J'ACCEPTE`). Pour que
 le bot puisse le faire lui-même, ta clé API doit avoir :
 
 1. ✅ le droit de **trading (spot)** ;

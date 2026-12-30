@@ -6,6 +6,11 @@
 enabled: true
 percent: 40
 
+# true = le pourcentage s'applique aussi, UNE SEULE FOIS, aux USDT/USDC deja
+# presents sur les comptes au premier lancement reel. Le bot affiche le montant
+# exact par exchange et demande J'ACCEPTE avant de l'envoyer.
+include_existing_balance: true
+
 # Wallets du vendeur, par crypto. network = reseau de retrait (ex: TRC20, BEP20,
 # ERC20, BTC). Une crypto deposee sans wallet ici bloque les nouveaux trades
 # jusqu'a conversion ou accord avec le vendeur.
